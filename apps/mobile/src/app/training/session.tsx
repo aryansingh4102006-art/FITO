@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { WorkoutSessionScreen } from '@/features/training';
+export { ErrorBoundary } from '@/features/errors';
 
 /** The live workout, a full-screen modal over the tabs. Leaving it keeps the workout running. */
 export default function SessionRoute() {

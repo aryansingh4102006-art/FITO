@@ -7,6 +7,7 @@ import { session } from '@/lib/auth/session';
 import { useSession } from '@/lib/auth/useSession';
 import { colors } from '@/theme';
 import { fontAssets } from '@/theme/fonts';
+export { ErrorBoundary } from '@/features/errors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   /* already hidden (e.g. fast refresh) */

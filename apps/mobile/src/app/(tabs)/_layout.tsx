@@ -6,6 +6,7 @@ import { useSession } from '@/lib/auth/useSession';
 import { colors } from '@/theme';
 import { Icon, type IconComponent } from '@/ui';
 import { FitoTabBar } from '@/features/navigation';
+export { ErrorBoundary } from '@/features/errors';
 
 function tabIcon(icon: IconComponent) {
   return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {

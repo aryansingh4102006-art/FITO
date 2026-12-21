@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { AchievementsScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function AchievementsRoute() {
   const router = useRouter();

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { MeasurementsScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function MeasurementsRoute() {
   const router = useRouter();

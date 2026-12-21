@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { colors } from '@/theme';
+export { ErrorBoundary } from '@/features/errors';
 
 export const unstable_settings = { anchor: 'welcome' };
 

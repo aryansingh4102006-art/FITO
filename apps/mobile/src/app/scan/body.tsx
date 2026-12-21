@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { BodyScanScreen } from '@/features/body-scan';
+export { ErrorBoundary } from '@/features/errors';
 
 /** Full-screen modal (app/_layout.tsx guards it to onboarded accounts, never preview). */
 export default function BodyScanRoute() {

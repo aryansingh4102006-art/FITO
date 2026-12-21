@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { WorkoutDetailScreen } from '@/features/training';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function WorkoutRoute() {
   const router = useRouter();

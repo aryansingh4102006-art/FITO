@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { PlansScreen } from '@/features/training';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function PlansRoute() {
   const router = useRouter();

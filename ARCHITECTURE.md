@@ -169,6 +169,10 @@ Import rules, enforced with ESLint `no-restricted-imports`:
 - Home shows the signed-in user's own targets (nothing logged yet); the preview dataset appears only in development preview mode.
 - Sign-out clears the device first, then revokes on the server, which is best effort when offline.
 
+### 3.3.2 Error boundaries
+
+Every route file in `src/app` (screens and layouts) has the line `export { ErrorBoundary } from '@/features/errors'`. Expo Router wraps the route in a React error boundary, so a render or lifecycle error shows the themed fallback (**Try again** re-renders the route, **Go to Home** replaces it with `/`) in that route's place. A crashing tab keeps the tab bar, and the root layout's boundary is the last resort. The fallback never shows error text in release builds. A test fails if a route file lacks the export. Errors in event handlers and promises are not caught by boundaries. Screens handle them where they happen, with their own error and retry states. There is no crash reporting (decision of 2026-12-21: error boundaries only, no external crash service for now).
+
 ### 3.4 Offline behaviour
 
 - TanStack Query keeps cached reads.

@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LogBodyScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function LogBodyRoute() {
   const router = useRouter();
