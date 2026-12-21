@@ -11,6 +11,11 @@ import { session } from '@/lib/auth/session';
 import AuthLayout from '../(auth)/_layout';
 import RootLayout from '../_layout';
 
+// The first renderRouter call in this file pays expo-router's one-off start-up cost. That is under
+// 1 s on an idle machine, but crossed the 5 s default when all Jest workers started at once (npm run
+// check). 15 s keeps headroom, as in the screen tests; a genuinely stuck test still fails.
+jest.setTimeout(15_000);
+
 const mockRequest = jest.fn<Promise<unknown>, [ApiRequest<unknown>]>();
 const mockStorage = { token: null as string | null };
 
