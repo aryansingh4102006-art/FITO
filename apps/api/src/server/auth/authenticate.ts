@@ -8,6 +8,7 @@
 import { ObjectId } from 'mongodb';
 import { AppError } from '@/server/http/errors';
 import type { Authenticator, Principal } from '@/server/http/handler';
+import { cleanUpAfterWrite } from '@/server/modules/account/service';
 import { getAuthDeps } from '@/server/modules/auth/deps';
 import { isSessionActive } from '@/server/modules/auth/sessions';
 import { verifyAccessToken } from './tokens';
@@ -32,4 +33,13 @@ export const requireUser: Authenticator = async (req): Promise<Principal> => {
     throw new AppError('UNAUTHENTICATED', 'Your session has ended. Sign in again.');
   }
   return { userId, sessionId };
+};
+
+/**
+ * After a signed-in write: if the account was deleted while the request was running, remove
+ * whatever the request wrote (modules/account/service.ts). One indexed read otherwise.
+ */
+requireUser.afterWrite = async (principal, log) => {
+  const { db } = await getAuthDeps();
+  await cleanUpAfterWrite(db, new ObjectId(principal.userId), log);
 };

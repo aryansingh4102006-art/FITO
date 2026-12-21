@@ -25,7 +25,15 @@ export interface Principal {
  * Resolves the caller from the request, or throws AppError('UNAUTHENTICATED').
  * Phase 1 provides the JWT verifier. Routes without an authenticator are public.
  */
-export type Authenticator = (req: Request) => Promise<Principal>;
+export type Authenticator = ((req: Request) => Promise<Principal>) & {
+  /**
+   * Runs after every authenticated request that may write (not GET, HEAD or OPTIONS), whether the
+   * handler succeeded or failed, before the response is returned. Errors are logged, never sent.
+   */
+  afterWrite?: (principal: Principal, log: Logger) => Promise<void>;
+};
+
+const READ_ONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 type RouteParams = Record<string, string | string[]>;
 
@@ -150,10 +158,11 @@ export function withHandler<TBody, TQuery, TParams>(
     const url = new URL(req.url);
     const log = getLogger().child({ requestId });
     let response: Response;
+    let principal: Principal | null = null;
 
     try {
       // Authenticate first, so an anonymous caller learns nothing from validation errors.
-      const principal = options.auth ? await options.auth(req) : null;
+      principal = options.auth ? await options.auth(req) : null;
 
       const params = parseWith(options.params, (await context?.params) ?? {}, 'params');
       const query = parseWith(options.query, queryObject(url), 'query');
@@ -175,6 +184,15 @@ export function withHandler<TBody, TQuery, TParams>(
         });
       }
       response = errorResponse(error, requestId);
+    }
+
+    const afterWrite = options.auth?.afterWrite;
+    if (principal && afterWrite && !READ_ONLY_METHODS.has(req.method)) {
+      try {
+        await afterWrite(principal, log);
+      } catch (error) {
+        log.error('After-write hook failed', { method: req.method, path: url.pathname, error });
+      }
     }
 
     // Path only, never the query string: queries can carry search text or dates.
