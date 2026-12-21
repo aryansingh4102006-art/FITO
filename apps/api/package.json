@@ -12,7 +12,8 @@
     "test": "vitest run",
     "db:indexes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/db-indexes.ts",
     "auth:keys": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/auth-keys.ts",
-    "media:key": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media-key.ts"
+    "media:key": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media-key.ts",
+    "accounts:purge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/accounts-purge.ts"
   },
   "dependencies": {
     "@fito/shared": "*",
