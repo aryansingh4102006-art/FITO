@@ -3,6 +3,7 @@ export * from './dates';
 export * from './schemas/profile';
 export * from './schemas/api';
 export * from './schemas/auth';
+export * from './schemas/account';
 export * from './schemas/dashboard';
 export * from './schemas/me';
 export * from './schemas/food';

@@ -31,7 +31,10 @@ export const newPasswordSchema = z
   });
 
 /** A password being checked (login). Length rules are not revealed, only an upper bound applies. */
-const existingPasswordSchema = z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH);
+export const existingPasswordSchema = z
+  .string()
+  .min(1, 'Enter your password.')
+  .max(PASSWORD_MAX_LENGTH);
 
 export const ONE_TIME_CODE_LENGTH = 6;
 export const oneTimeCodeSchema = z
