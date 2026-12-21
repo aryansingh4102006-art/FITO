@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-android
+build
+.next
+.expo
+coverage
+package-lock.json
+apps/mobile/android
+apps/mobile/ios
+*.md

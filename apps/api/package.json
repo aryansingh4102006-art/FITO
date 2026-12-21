@@ -1,0 +1,40 @@
+{
+  "name": "@fito/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FITO backend: REST API (/api/v1) on Next.js App Router route handlers",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "db:indexes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/db-indexes.ts",
+    "auth:keys": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/auth-keys.ts",
+    "media:key": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media-key.ts"
+  },
+  "dependencies": {
+    "@fito/shared": "*",
+    "@node-rs/argon2": "2.2.2",
+    "jose": "6.3.1",
+    "mongodb": "7.10.1",
+    "next": "16.5.3",
+    "nodemailer": "10.6.8",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "eslint-config-prettier": "10.2.0",
+    "mongodb-memory-server": "12.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "5.1.2"
+  }
+}

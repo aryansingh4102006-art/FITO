@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "FITO",
+    "slug": "fito",
+    "version": "0.1.0",
+    "scheme": "fito",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080B09",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.fito.mobile"
+    },
+    "android": {
+      "package": "app.fito.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#080B09",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#080B09"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FITO uses the camera to photograph your meals for the AI food scanner.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FITO lets you choose a meal photo from your gallery for the AI food scanner.",
+          "cameraPermission": "FITO uses the camera to photograph your meals for the AI food scanner.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

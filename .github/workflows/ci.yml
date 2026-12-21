@@ -1,0 +1,100 @@
+# FITO continuous integration.
+#
+# Runs the same checks as `npm run check` (typecheck, lint, format check, tests) plus an Android
+# JavaScript export, on every push and pull request. Each check is its own step, so the first red
+# step in the log names what failed. See README.md → "Continuous integration" for how to read a
+# failure and reproduce it locally.
+#
+# No secrets are used or needed: API tests run against an in-memory MongoDB, mobile tests mock
+# the network, and the export builds without a production API URL.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  checks:
+    name: Typecheck, lint, format and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (exactly as locked)
+        run: npm ci
+
+      # mongodb-memory-server downloads a MongoDB binary on first use; keep it between runs.
+      - name: Cache MongoDB binary for API tests
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+
+      - name: Typecheck (all workspaces)
+        run: npm run typecheck
+
+      - name: Lint (all workspaces)
+        run: npm run lint
+
+      - name: Format check (Prettier)
+        run: npm run format:check
+
+      - name: Test shared package
+        run: npm run test --workspace @fito/shared
+
+      - name: Test API
+        run: npm run test --workspace @fito/api
+
+      - name: Test mobile app
+        run: npm run test --workspace @fito/mobile
+
+  android-export:
+    name: Android export (Expo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (exactly as locked)
+        run: npm ci
+
+      # Bundles the app's JavaScript for Android the way a release build would. It proves the
+      # bundle compiles; it is not a signed APK/AAB and is not uploaded anywhere.
+      - name: Export Android bundle
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir dist-android
+
+      - name: Report bundle size
+        working-directory: apps/mobile
+        run: |
+          du -sh dist-android
+          find dist-android -name '*.hbc' -exec ls -lh {} \;

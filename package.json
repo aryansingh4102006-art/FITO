@@ -1,0 +1,30 @@
+{
+  "name": "fito",
+  "private": true,
+  "version": "0.1.0",
+  "description": "FITO: AI-powered fitness and body transformation app",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.3.0"
+  },
+  "scripts": {
+    "dev:mobile": "npm run start --workspace @fito/mobile",
+    "dev:api": "npm run dev --workspace @fito/api",
+    "android": "npm run android --workspace @fito/mobile",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  },
+  "overrides": {
+    "react-server-dom-webpack": "19.3.0"
+  }
+}
