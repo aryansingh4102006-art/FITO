@@ -22,19 +22,25 @@ export type AccountDataRule =
   /** The account document itself. Deleted last, once everything else is verified gone. */
   | { kind: 'account' }
   /** Not linked to an account. Kept, with the reason. */
-  | { kind: 'not_personal'; reason: string };
+  | { kind: 'not_personal'; reason: string }
+  /**
+   * Linked to the account id but deliberately kept after the account is deleted, for a fixed
+   * time (a TTL index removes it), with the reason. Never counted as remaining account data.
+   */
+  | { kind: 'kept_after_deletion'; field: 'userId'; retentionDays: number; reason: string };
 
 type OwnedRule = Extract<AccountDataRule, { kind: 'owned' }>;
 /**
  * Every collection is owned by an account unless it is named here. A new collection therefore
  * needs an `owned` rule (with its owner field) before the code compiles.
  */
-type NotOwnedKey = 'users' | 'rateLimits';
+type NotOwnedKey = 'users' | 'rateLimits' | 'accountDeletionReceipts';
 type OwnedKey = Exclude<CollectionKey, NotOwnedKey>;
 
 export const ACCOUNT_DATA: {
   readonly users: Extract<AccountDataRule, { kind: 'account' }>;
   readonly rateLimits: Extract<AccountDataRule, { kind: 'not_personal' }>;
+  readonly accountDeletionReceipts: Extract<AccountDataRule, { kind: 'kept_after_deletion' }>;
 } & { readonly [K in OwnedKey]: OwnedRule } = {
   users: { kind: 'account' },
   // First, so no session of the account can be refreshed while the rest is deleted. Access tokens
@@ -60,6 +66,15 @@ export const ACCOUNT_DATA: {
     reason:
       'A counter holds only a one-way hash of limiter, subject and time window, a count and an ' +
       'expiry. It cannot be traced back to the account, and the TTL index removes it within 24 hours.',
+  },
+  accountDeletionReceipts: {
+    kind: 'kept_after_deletion',
+    field: 'userId',
+    retentionDays: 30,
+    reason:
+      'The account id and a SHA-256 hash of the receipt the phone sent with its deletion request. ' +
+      'Kept so that phone can learn the deletion finished and remove its own copy of the workouts. ' +
+      'It holds no email or profile data, and the TTL index removes it 30 days after the request.',
   },
 };
 

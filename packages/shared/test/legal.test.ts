@@ -131,6 +131,15 @@ describe('legal documents', () => {
     expect(deletion).toContain('Database backups');
   });
 
+  it('states what the deletion receipt keeps, for how long, and what it can and cannot do', () => {
+    const deletion = statedText('account-deletion');
+    expect(deletion).toContain('The only exception is the deletion receipt described below');
+    const receipt = deletion.split('\n').find((line) => line.startsWith('Deletion receipt:')) ?? '';
+    expect(receipt).toContain('30 days from the deletion request');
+    expect(receipt).toContain('only your account ID and a one-way hash');
+    expect(receipt).toContain('cannot be used to sign in');
+  });
+
   it('leaves pricing, payment, cancellation, refunds and liability to be confirmed', () => {
     const stated = statedText('terms');
     expect(stated).not.toMatch(/free of charge|₹|\bINR\b|per month|per year|subscription/i);

@@ -1,7 +1,8 @@
 /**
  * Account deletion requested by the user (POST /api/v1/me/delete), and the safeguards around it.
  *
- * Order: check the password → lock the account (status pending_deletion) → revoke every session
+ * Order: check the password → record the deletion receipt, if the app sent one (receipts.ts) →
+ * lock the account (status pending_deletion) → revoke every session
  * (access ends at once) → purge and verify. Success is reported only when nothing is left. If the
  * purge cannot finish, the account stays locked and the deletion is finished later: on the next
  * sign-in with the right password, on a sign-up with the same email, by the write guard below, or
@@ -16,6 +17,7 @@ import { enforceRateLimit, type RateLimitRule } from '@/server/http/rate-limit';
 import type { Logger } from '@/server/log/logger';
 import { revokeAllSessions } from '@/server/modules/auth/sessions';
 import { purgeAccount, type PurgeResult } from './purge';
+import { recordReceipt } from './receipts';
 
 export const ACCOUNT_LIMITS = {
   /** Password attempts for deletion, per account. The same scale as sign-in. */
@@ -76,6 +78,10 @@ export async function deleteAccount(
     throw new AppError('FORBIDDEN', DELETE_MESSAGES.wrongPassword);
   // A disabled account is kept as it is (an administrative state, not the user's to undo).
   if (user.status === 'disabled') throw new AppError('FORBIDDEN', DELETE_MESSAGES.notAllowed);
+
+  // Before the lock: if it cannot be recorded, nothing has changed and the app hears an error.
+  // Never logged: the receipt is the app's proof of this request.
+  if (input.receipt) await recordReceipt(db, userId, input.receipt, now);
 
   // Lock first: from here sign-in, refresh and every service refuse the account. A retry of a
   // deletion that already started keeps the first request time.

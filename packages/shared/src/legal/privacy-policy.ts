@@ -227,6 +227,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             'One-time codes: 15 minutes, or until used.',
             'AI request records: 180 days.',
             'Abuse-prevention counters: at most 24 hours.',
+            'Deletion receipt (your account ID and a one-way hash of a random code the app sends when you delete your account, so it can check that the deletion finished): 30 days from the deletion request.',
             `Server logs: ${BUSINESS.serverLogRetention}.`,
             `Database backups: ${BUSINESS.backupRetention}. Deleted data can remain in backups until they expire; backups are not used to restore deleted accounts.`,
           ],

@@ -9,7 +9,7 @@
 - **Units:** metric only. Mass in **kg** (body and load) or **g** (food), length in **cm**, energy in **kcal**. The client converts for display.
 - **Day-scoped data** stores `localDate: "YYYY-MM-DD"` (in the user's timezone at the time of logging), alongside the exact `loggedAt`.
 - **Schema enforcement:** application-level Zod schemas (in `packages/shared`) are the source of truth. MongoDB `$jsonSchema` validators with `validationLevel: "moderate"` act as a safety net on core collections.
-- **Soft vs hard delete:** user-initiated deletes are hard deletes, apart from plans, which are archived (`status: "archived"`) so that history still resolves. Account deletion hard-deletes everything.
+- **Soft vs hard delete:** user-initiated deletes are hard deletes, apart from plans, which are archived (`status: "archived"`) so that history still resolves. Account deletion hard-deletes everything, except the deletion receipt (`account_deletion_receipts`), which expires 30 days later.
 - **AI provenance:** documents produced by AI carry `source: "ai" | "user" | "database"` and an `aiRequestId` that links to `ai_requests`.
 
 Types below use TypeScript notation. `?` means optional.
@@ -118,6 +118,18 @@ Indexes: `{ userId: 1, purpose: 1 }` unique (issuing a new code replaces the old
 }
 ```
 Indexes: `{ expiresAt: 1 }` TTL. Subjects are hashed, so the collection holds no emails or IP addresses. Limits are defined in `modules/auth/service.ts` (`AUTH_LIMITS`). Per-IP limits apply only with `TRUST_PROXY=true`.
+
+### `account_deletion_receipts`
+```ts
+{
+  _id: ObjectId,
+  receiptHash: string,             // SHA-256 (hex) of the 256-bit receipt the app sent with POST /me/delete
+  userId: ObjectId,                // the account whose deletion it was sent with
+  createdAt: Date,
+  expiresAt: Date,                 // createdAt + 30 days
+}
+```
+Indexes: `{ receiptHash: 1 }` unique. `{ expiresAt: 1 }` TTL. Written after the password check and before the account is locked; the raw receipt is never stored or logged. Kept after the account is deleted (rule `kept_after_deletion` in `ACCOUNT_DATA`), so `POST /api/v1/account-deletions/status` can answer `deleted`, `pending` or `not_found` for it. Expired documents count as `not_found` even before the TTL monitor removes them. Status checks are limited per receipt (10 per 15 minutes) and, with `TRUST_PROXY=true`, per IP (30 per 15 minutes): `RECEIPT_LIMITS` in `modules/account/receipts.ts`.
 
 ---
 
@@ -525,7 +537,7 @@ When a user requests deletion, `status` becomes `pending_deletion` and a job the
 3. Delete custom `foods` where `ownerId` matches.
 4. Delete the `users` document.
 
-The job is idempotent and safe to re-run. Completion is logged without PII.
+The job is idempotent and safe to re-run. Completion is logged without PII. The account's deletion receipt, if the app sent one, is not deleted: it expires through its TTL index 30 days after the request.
 
 ## Index management
 

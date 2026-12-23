@@ -164,6 +164,12 @@ describe('ACCOUNT_DATA', () => {
     expect(kept.map(([k]) => k)).toEqual(['rateLimits']);
   });
 
+  it('keeps only deletion receipts after the account is gone, and only for a limited time', () => {
+    const kept = Object.entries(ACCOUNT_DATA).filter(([, r]) => r.kind === 'kept_after_deletion');
+    expect(kept.map(([k]) => k)).toEqual(['accountDeletionReceipts']);
+    expect(ACCOUNT_DATA.accountDeletionReceipts.retentionDays).toBe(30);
+  });
+
   it('deletes sessions first, so nothing can be refreshed while the rest goes', () => {
     expect(OWNED_COLLECTIONS[0]).toBe('refreshTokens');
     expect(OWNED_COLLECTIONS).toHaveLength(15);
@@ -179,6 +185,20 @@ describe('ACCOUNT_DATA', () => {
 });
 
 describe('purgeAccount', () => {
+  it('leaves the deletion receipt in place: it is what tells the phone the deletion finished', async () => {
+    const a = await insertUser('pending_deletion', 'a@example.com');
+    await getCollections(db).accountDeletionReceipts.insertOne({
+      _id: new ObjectId(),
+      receiptHash: 'f'.repeat(64),
+      userId: a,
+      createdAt: NOW,
+      expiresAt: LATER,
+    });
+    expect(await purgeAccount(db, a)).toMatchObject({ complete: true });
+    expect(await remainingRecords(db, a)).toEqual({});
+    expect(await getCollections(db).accountDeletionReceipts.countDocuments({ userId: a })).toBe(1);
+  });
+
   it("deletes every record of the account and the account, and nothing of anyone else's", async () => {
     const a = await insertUser('pending_deletion', 'a@example.com');
     const b = await insertUser('active', 'b@example.com');
