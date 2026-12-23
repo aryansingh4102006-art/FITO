@@ -8,6 +8,8 @@
  * - An authorised request that gets 401 refreshes once and retries once. If the refresh itself
  *   is rejected, the session ends and the app returns to sign-in.
  * - Being offline never signs the user out: the stored session is kept for the next attempt.
+ * - Every way a session ends (signing out, the server ending it, an account deleted) runs
+ *   `onSignedOut`, which deletes the photo caches (lib/device/photo-cache.ts).
  */
 import {
   authSessionResponseSchema,
@@ -18,6 +20,7 @@ import {
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { ApiClientError, apiRequest, type ApiRequest } from '../api/client';
+import { clearPhotoCaches } from '../device/photo-cache';
 import { clearRefreshToken, loadRefreshToken, saveRefreshToken } from './tokens';
 
 export type SessionState =
@@ -42,6 +45,11 @@ export interface SessionDeps {
   /** Milliseconds since the epoch. */
   now: () => number;
   allowPreview: boolean;
+  /**
+   * Local clean-up after any sign-out, before the signed-out screen shows. Failures are ignored:
+   * clean-up never keeps a session alive.
+   */
+  onSignedOut?: () => Promise<unknown>;
 }
 
 /** Refresh this long before the access token expires, to absorb clock skew and latency. */
@@ -77,6 +85,10 @@ export function createSessionManager(deps: SessionDeps) {
     access = null;
     refreshToken = null;
     await deps.storage.clear();
+    if (deps.onSignedOut)
+      await Promise.resolve()
+        .then(deps.onSignedOut)
+        .catch(() => undefined);
     setState(notice ? { status: 'signedOut', notice } : { status: 'signedOut' });
   }
 
@@ -228,4 +240,5 @@ export const session: SessionManager = createSessionManager({
   device: currentDevice,
   now: () => Date.now(),
   allowPreview: __DEV__,
+  onSignedOut: () => clearPhotoCaches(),
 });
