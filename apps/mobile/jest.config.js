@@ -1,6 +1,9 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
+  // Half the cores: the default (all but one) ran 17 workers here and slowed whole-screen tests
+  // 2-3x, past their timeouts when the machine was busy. Measured: 92 s vs 150 s for the full run.
+  maxWorkers: '50%',
   // Reanimated 4 / Worklets: resolve their web implementations under Jest (no native runtime).
   resolver: 'react-native-reanimated/jest/resolver',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
