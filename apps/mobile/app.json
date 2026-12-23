@@ -34,11 +34,12 @@
           "backgroundColor": "#080B09"
         }
       ],
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       [
         "expo-camera",
         {
-          "cameraPermission": "FITO uses the camera to photograph your meals for the AI food scanner.",
+          "cameraPermission": "FITO uses your camera, only when you choose to, to photograph meals for the AI food scanner, take photos for the AI body scan, and take progress photos.",
+          "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
@@ -46,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FITO lets you choose a meal photo from your gallery for the AI food scanner.",
-          "cameraPermission": "FITO uses the camera to photograph your meals for the AI food scanner.",
+          "photosPermission": "FITO lets you choose photos from your library for the AI food scanner, the AI body scan and your progress photos.",
+          "cameraPermission": "FITO uses your camera, only when you choose to, to photograph meals for the AI food scanner, take photos for the AI body scan, and take progress photos.",
           "microphonePermission": false
         }
       ]
