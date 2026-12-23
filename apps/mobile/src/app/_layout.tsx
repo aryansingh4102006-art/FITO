@@ -2,7 +2,9 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, router, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { LaunchScreen } from '@/features/launch';
+import { accountDeletion } from '@/lib/account/delete-account';
 import { session } from '@/lib/auth/session';
 import { useSession } from '@/lib/auth/useSession';
 import { colors } from '@/theme';
@@ -51,6 +53,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     void session.bootstrap();
+    // Finishes the on-phone clean-up of an account deletion the server confirmed earlier.
+    void accountDeletion.reconcile();
+    // And again when the app comes back to the foreground (at most every few minutes).
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void accountDeletion.reconcileIfDue();
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
