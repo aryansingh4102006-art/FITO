@@ -3,10 +3,12 @@ import { emailSchema, newPasswordSchema, PASSWORD_MIN_LENGTH } from '@fito/share
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import type { TextInputInstance } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { z } from 'zod';
 import { session } from '@/lib/auth/session';
+import { space } from '@/theme';
 import { Button, Checkbox, TextField } from '@/ui';
+import { LegalLink } from '@/features/legal';
 import { AuthScreen, FormBanner } from '../components/AuthScreen';
 import { describeAuthFailure } from '../errors';
 
@@ -114,6 +116,10 @@ export function SignUpScreen() {
           />
         )}
       />
+      <View style={styles.legal} testID="sign-up-legal-links">
+        <LegalLink document="terms" label="Read the Terms & Conditions" />
+        <LegalLink document="privacy-policy" label="Read the Privacy Policy" />
+      </View>
       <Button
         label="Create account"
         size="lg"
@@ -124,3 +130,7 @@ export function SignUpScreen() {
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  legal: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[5], marginTop: -space[2] },
+});

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { LegalLink } from '@/features/legal';
 import { meStore, useMe } from '@/lib/account/me';
 import { ApiClientError } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
@@ -142,6 +143,9 @@ function ConsentGate({ onBack }: { onBack: () => void }) {
               </Text>
             </View>
           ))}
+        </View>
+        <View style={styles.top}>
+          <LegalLink document="progress-photo-consent" label="Read the full consent" />
         </View>
         {error ? (
           <Text variant="body.sm" color="danger" style={styles.top}>

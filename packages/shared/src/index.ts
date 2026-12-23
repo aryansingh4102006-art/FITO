@@ -22,3 +22,4 @@ export * from './schemas/food-database';
 export * from './nutrition/food-catalogue';
 export * from './nutrition/portions';
 export * from './nutrition/food-search';
+export * from './legal';

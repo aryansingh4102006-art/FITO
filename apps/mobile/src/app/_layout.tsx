@@ -157,6 +157,9 @@ export default function RootLayout() {
           <Stack.Protected guard={state.status === 'unreachable'}>
             <Stack.Screen name="session-unavailable" />
           </Stack.Protected>
+          {/* Legal documents open in every state: from sign-up (signed out), from consent
+              prompts in full-screen scanners (hence a modal above them) and from Profile. */}
+          <Stack.Screen name="legal/[id]" options={{ presentation: 'modal' }} />
         </Stack>
       )}
       {(launch === 'showing' || loading) && (

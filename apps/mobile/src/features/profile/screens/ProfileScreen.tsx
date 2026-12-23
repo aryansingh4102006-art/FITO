@@ -14,6 +14,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { LegalDocumentList } from '@/features/legal';
 import { GOALS, labelOf } from '@/features/onboarding';
 import { PrivacyPermissions } from '../components/PrivacyPermissions';
 import { meStore, useMe } from '@/lib/account/me';
@@ -83,6 +84,8 @@ export function ProfileScreen() {
         </View>
       </Card>
       <PrivacyPermissions />
+      <SectionHeader title="Policies" />
+      <LegalDocumentList />
     </Screen>
   );
 }
