@@ -22,9 +22,9 @@ import {
 } from '@fito/shared';
 import { Check, Heart, Info, ListPlus, Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-import { NutrientPills } from '@/features/scan';
+import { LABEL_WIDTH, MIN_LABEL_SCALE, minLabelBox, NutrientPills } from '@/features/scan';
 import { StackHeader } from '@/features/training/components/StackHeader';
 import { describeError } from '@/lib/api/errors';
 import { formatInteger } from '@/lib/format';
@@ -320,17 +320,7 @@ export function FoodDetailScreen({
           <Text variant="label.sm" color="textMuted">
             Per 100 g
           </Text>
-          <View style={styles.perRow}>
-            <Per label="Calories" value={formatInteger(food.per100g.kcal)} unit="kcal" />
-            <Per label="Protein" value={oneDecimal(food.per100g.proteinG)} unit="g" />
-            <Per label="Carbs" value={oneDecimal(food.per100g.carbsG)} unit="g" />
-            <Per label="Fat" value={oneDecimal(food.per100g.fatG)} unit="g" />
-            <Per
-              label="Fibre"
-              value={food.fiberReported ? oneDecimal(food.per100g.fiberG) : '–'}
-              unit={food.fiberReported ? 'g' : ''}
-            />
-          </View>
+          <Per100Row per100g={food.per100g} fiberReported={food.fiberReported} />
           <Text variant="body.sm" color="textMuted" testID="food-source">
             Source: {food.sourceLabel}
           </Text>
@@ -350,16 +340,60 @@ export function FoodDetailScreen({
   );
 }
 
+/**
+ * The five per-100 g values in equal columns. They sit in a group of three and a group of two,
+ * so when five do not fit on one line the row wraps 3 + 2 rather than splitting a label.
+ */
+export function Per100Row({ per100g, fiberReported }: Pick<FoodView, 'per100g' | 'fiberReported'>) {
+  const { fontScale } = useWindowDimensions();
+  const column = minLabelBox(LABEL_WIDTH.per100, fontScale);
+  // Flex bases equal to each group's inner gaps, grown 3 : 2, make all five columns exactly a
+  // fifth of the row less the gaps when they share one line.
+  const group = (n: number) => ({
+    flexBasis: space[2] * (n - 1),
+    flexGrow: n,
+    minWidth: column * n + space[2] * (n - 1),
+  });
+  return (
+    <View style={styles.perRow}>
+      <View style={[styles.perGroup, group(3)]} testID="food-per100-group-0">
+        <Per label="Calories" value={formatInteger(per100g.kcal)} unit="kcal" />
+        <Per label="Protein" value={oneDecimal(per100g.proteinG)} unit="g" />
+        <Per label="Carbs" value={oneDecimal(per100g.carbsG)} unit="g" />
+      </View>
+      <View style={[styles.perGroup, group(2)]} testID="food-per100-group-1">
+        <Per label="Fat" value={oneDecimal(per100g.fatG)} unit="g" />
+        <Per
+          label="Fibre"
+          value={fiberReported ? oneDecimal(per100g.fiberG) : '–'}
+          unit={fiberReported ? 'g' : ''}
+        />
+      </View>
+    </View>
+  );
+}
+
 function Per({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <View style={styles.per} accessible accessibilityLabel={`${label} ${value} ${unit}`}>
-      <Text variant="numeric.md">
+      <Text
+        variant="numeric.md"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={MIN_LABEL_SCALE}
+      >
         {value}
         <Text variant="body.sm" color="textSecondary">
           {unit ? ` ${unit}` : ''}
         </Text>
       </Text>
-      <Text variant="label.sm" color="textSecondary">
+      <Text
+        variant="label.sm"
+        color="textSecondary"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={MIN_LABEL_SCALE}
+      >
         {label}
       </Text>
     </View>
@@ -385,6 +419,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   flex: { flex: 1 },
-  perRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space[2] },
+  perRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  perGroup: { flexDirection: 'row', gap: space[2] },
   per: { alignItems: 'center', gap: 2, flex: 1 },
 });
