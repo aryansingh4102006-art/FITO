@@ -158,9 +158,22 @@ describe('legal documents', () => {
     // Built (stage 2d-1): token, in-memory data and the three photo caches on every sign-out.
     expect(stated).toContain('removes the session token');
     expect(stated).toContain('camera, photo picker and image editor');
-    // Not built yet: removing workout files and the unsynced-workout warning stay placeholders.
-    expect(stated).not.toMatch(/workout/i);
-    expect(text).toMatch(/\[\[TO BE PROVIDED: removing this account's saved and queued workouts/);
+    // Built (stages 2d-2 and 2d-3): workout removal after confirmation only, the warning, and
+    // the local-only removal, which is said not to delete the account.
+    expect(stated).toContain("deletes this account's workouts saved on the phone");
+    expect(stated).toContain('not yet uploaded');
+    expect(stated).toContain("only once FITO's server confirms the deletion");
+    expect(stated).toContain('does not delete your account');
+    // When the app asks: at launch and on return to the foreground, throttled (reconcileIfDue).
+    expect(stated).toContain(
+      'when the app opens and when the app returns to the foreground, at most once every five minutes',
+    );
+    expect(stated).not.toContain('keeps checking');
+    expect(stated).toContain('Signing in to FITO again does not cancel the request');
+    expect(stated).toContain('choose Keep my account');
+    // Nothing in this section is left to confirm (the document header's effective date aside).
+    const gaps = text.match(new RegExp(PLACEHOLDER_PATTERN.source, 'g')) ?? [];
+    expect(gaps.filter((gap) => !gap.includes('effective date'))).toEqual([]);
   });
 
   it('marks every claim that depends on production HTTPS for confirmation', () => {

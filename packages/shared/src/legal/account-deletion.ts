@@ -5,7 +5,7 @@
  * set in db/indexes.ts.
  */
 import { BUSINESS } from './business';
-import { placeholder, type LegalDocument } from './types';
+import type { LegalDocument } from './types';
 
 export const ACCOUNT_DELETION_POLICY_VERSION = '2026-12';
 
@@ -23,7 +23,7 @@ export const ACCOUNT_DELETION_POLICY: LegalDocument = {
         {
           kind: 'list',
           items: [
-            `In the app: Profile → Delete account. ${placeholder('in-app Delete account screen: being built in Phase 2.1 stage 2d; confirm before publishing')}.`,
+            'In the app: Profile → Delete account.',
             `Without the app: ${BUSINESS.deletionWebUrl}, or email ${BUSINESS.privacyContactEmail} from the address registered with your account.`,
           ],
         },
@@ -54,7 +54,15 @@ export const ACCOUNT_DELETION_POLICY: LegalDocument = {
       blocks: [
         {
           kind: 'paragraph',
-          text: `After a confirmed deletion, the app signs out. As on every sign-out, this removes the session token from the phone's secure storage, clears your account's data held in the app's memory, and deletes photos left in the app's private cache by the camera, photo picker and image editor. ${placeholder("removing this account's saved and queued workouts from the phone once the deletion is confirmed (also when the confirmation arrives later, checked with the deletion receipt the app keeps in the phone's secure storage until then), and warning first that workouts not yet uploaded will be lost: logic built in Phase 2.1 stage 2d-2, Delete account screen in stage 2d-3; confirm before publishing")}.`,
+          text: `After a confirmed deletion, the app signs out. As on every sign-out, this removes the session token from the phone's secure storage, clears your account's data held in the app's memory, and deletes photos left in the app's private cache by the camera, photo picker and image editor. It also deletes this account's workouts saved on the phone.`,
+        },
+        {
+          kind: 'list',
+          items: [
+            'Before deleting, the app warns you about workouts on the phone that are not yet uploaded, and asks you to confirm they will be lost.',
+            "If the app cannot confirm the deletion (for example the connection drops), it keeps this account's workouts on the phone and asks FITO's server about the deletion, using the deletion receipt it holds in the phone's secure storage. It asks when the app opens and when the app returns to the foreground, at most once every five minutes. It removes the workouts only once FITO's server confirms the deletion. Signing in to FITO again does not cancel the request: the app keeps showing it until the server confirms the deletion or you remove the workouts yourself. To keep your account instead, sign in and choose Keep my account on that notice in Profile; the app first checks with FITO's server, using your sign-in, that the account is still active.",
+            "You can also remove them yourself: on the welcome screen, choose Remove this phone's local workout data. This removes only what is saved on that phone and does not delete your account.",
+          ],
         },
       ],
     },
