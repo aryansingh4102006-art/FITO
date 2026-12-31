@@ -22,7 +22,7 @@ All values below are implemented in `apps/mobile/src/theme/tokens.ts`. Component
 | `color.secondary` | `#16C784` | Success, positive trends, completed sets, workout goals |
 | `color.textPrimary` | `#F2F5F3` | Headlines, body |
 | `color.textSecondary` | `#A3ADA6` | Supporting text |
-| `color.textMuted` | `#6B756E` | Captions, placeholders, disabled |
+| `color.textMuted` | `#858F88` | Captions, placeholders, disabled |
 | `color.warning` | `#F5B83D` | Caution, near limits |
 | `color.danger` | `#F25C54` | Destructive, errors |
 | `color.info` | `#5AB8F0` | Informational |
@@ -49,13 +49,25 @@ Macro colors are always paired with a label or icon. Color is never the only sig
 
 ### 1.4 Contrast
 
-Target WCAG AA.
-- `textPrimary` on `bg` is about 17:1 and `textSecondary` on `card` is about 7:1, so both pass.
-- `onPrimary` on `primary` is about 13:1 and passes.
-- `primary` lime as **text** on `card` passes AA for large or bold text only. Use it for numbers and headings, not for small body copy.
-- `textMuted` is reserved for non-essential text and placeholders.
+Target WCAG 2.x AA.
 
-These ratios are approximate design targets. Before Phase 0 closes, check each one with a contrast tool and record the measured values here.
+**Requirement:** every text colour token (`textPrimary`, `textSecondary`, `textMuted`) reaches at least **4.5:1** on every surface text can sit on. Those surfaces are `bg`, `bgElevated`, `card` and `cardPressed`, plus each colour of `gradient.heroCard`. `textMuted` carries essential text too (consent notes, disclaimers, field hints, placeholders, inactive tab labels), so it is held to the same bar; there is no "non-essential" exception. `src/theme/__tests__/contrast.test.ts` enforces this, and a token change that breaks it fails the tests.
+
+Measured ratios (WCAG 2.x relative luminance, rounded to 2 decimals for display; the tests compare unrounded values):
+
+| Text | `bg` | `bgElevated` | `card` | `cardPressed` | hero `#1A2A12` | hero `#121A14` |
+|---|---|---|---|---|---|---|
+| `textPrimary` `#F2F5F3` | 18.01 | 17.09 | 15.93 | 14.65 | 13.82 | 16.16 |
+| `textSecondary` `#A3ADA6` | 8.55 | 8.12 | 7.56 | 6.96 | 6.57 | 7.68 |
+| `textMuted` `#858F88` | 5.91 | 5.61 | 5.23 | 4.81 | 4.54 | 5.31 |
+
+- `onPrimary` on `primary`: 12.82.
+- Macro colours on `card` (always paired with a label): protein 6.98, carbs 8.57, fat 6.56; each is at least 6:1.
+- Hierarchy: `textMuted` stays darker than `textSecondary`, which stays darker than `textPrimary` (perceived lightness L* about 58, 70 and 96).
+- `textMuted` was `#6B756E` until Phase 2.2, which measured 3.17 to 4.13 on these surfaces and failed AA.
+- `primary` lime as **text** on `card` measures 11.60, so it meets the 4.5:1 normal-text threshold as well as the large-text one. Its use (actions, active states, key metrics; see §1.1) is a design role, not a contrast limit.
+
+**Disabled-control exemption.** A disabled or loading `Button` is drawn at 50% opacity, so its label falls below 4.5:1. The disabled primary button measures 3.84 on `bg`, 3.95 on `bgElevated` and 4.04 on `card`. WCAG 1.4.3 exempts text in inactive user-interface components, so this is accepted. The control must still expose `accessibilityState.disabled`, and the reason it is unavailable must be clear from the surrounding text or form errors. The exemption covers disabled controls only, never ordinary text.
 
 ## 2. Typography
 
