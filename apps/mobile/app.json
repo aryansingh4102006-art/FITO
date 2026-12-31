@@ -14,6 +14,8 @@
     },
     "android": {
       "package": "app.fito.mobile",
+      "versionCode": 1,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "adaptiveIcon": {
         "backgroundColor": "#080B09",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -25,6 +27,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "./plugins/withReleaseSigning",
       [
         "expo-splash-screen",
         {

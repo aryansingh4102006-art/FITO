@@ -25,6 +25,21 @@ describe('resolveApiBaseUrl', () => {
   it('has no fallback in release builds', () => {
     expect(resolveApiBaseUrl(undefined, false, 'android')).toBeNull();
   });
+
+  it('accepts only https in release builds', () => {
+    expect(resolveApiBaseUrl('http://api.fito.app', false, 'android')).toBeNull();
+    expect(resolveApiBaseUrl('http://127.0.0.1:3000', false, 'android')).toBeNull();
+    expect(resolveApiBaseUrl('ftp://api.fito.app', false, 'android')).toBeNull();
+    expect(resolveApiBaseUrl('HTTPS://api.fito.app/', false, 'android')).toBe(
+      'HTTPS://api.fito.app',
+    );
+  });
+
+  it('still allows a local http address in development', () => {
+    expect(resolveApiBaseUrl('http://127.0.0.1:3000/', true, 'android')).toBe(
+      'http://127.0.0.1:3000',
+    );
+  });
 });
 
 describe('dates', () => {
