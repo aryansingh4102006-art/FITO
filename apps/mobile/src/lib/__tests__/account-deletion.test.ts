@@ -14,14 +14,17 @@ import {
   ACCOUNT_DELETED_NOTICE,
   DELETE_TIMEOUT_MS,
   DELETION_MESSAGES,
+  DELETION_STATUS_TIMEOUT_MS,
+  checkDeletionStatus,
   FOREGROUND_RECONCILE_INTERVAL_MS,
+  KEEP_MESSAGES,
   createAccountDeletion,
   type DeleteAccountInput,
 } from '@/lib/account/delete-account';
 import { DELETION_MARKERS_FILE, createDeletionMarkers } from '@/lib/account/deletion-markers';
 import { createMemoryReceiptVault, newDeletionReceipt } from '@/lib/account/deletion-receipts';
 import { ApiClientError, type ApiRequest } from '@/lib/api/client';
-import { createSessionManager, type SessionDeps } from '@/lib/auth/session';
+import { SESSION_ENDED, createSessionManager, type SessionDeps } from '@/lib/auth/session';
 import {
   PHOTO_CACHE_FOLDERS,
   clearPhotoCaches,
@@ -140,6 +143,12 @@ interface FakeServer {
   statusFails?: () => ApiClientError;
   /** A sign-in to a locked account finishes its deletion, as the real server does. */
   finishOnSignIn?: boolean;
+  /** GET /me fails, as when the connection drops. */
+  meFails?: () => ApiClientError;
+  /** Resuming a session fails, as when the server cannot be reached at launch. */
+  refreshFails?: () => ApiClientError;
+  /** Resuming a session waits for this, as a slow answer does. */
+  refreshGate?: Promise<void>;
 }
 
 type DeleteHandler = (server: FakeServer, userId: string, receipt?: string) => Promise<unknown>;
@@ -188,6 +197,8 @@ async function phone(
     newReceipt?: () => string;
     /** The deletion module's clock (for the foreground throttle). */
     clock?: { now: number };
+    /** Signed out: resume the stored session at launch, as the app does (default true). */
+    bootstrap?: boolean;
   } = {},
 ) {
   const clock = options.clock ?? { now: NOW };
@@ -219,11 +230,14 @@ async function phone(
         server.revoked[current] = false;
         return sessionFor(current);
       case '/api/v1/auth/refresh':
+        await server.refreshGate;
+        if (server.refreshFails) throw server.refreshFails();
         if (!usable(current)) throw unauthenticated();
         return sessionFor(current);
       case '/api/v1/auth/logout':
         return undefined;
       case '/api/v1/me':
+        if (server.meFails) throw server.meFails();
         if (!usable(current)) throw unauthenticated();
         return undefined;
       case '/api/v1/me/delete': {
@@ -273,6 +287,7 @@ async function phone(
     now: () => NOW,
   });
   const markers = createDeletionMarkers(files, () => NOW);
+  const onCheckFailed = jest.fn();
   const deletion = createAccountDeletion({
     authorized: (req) => manager.authorized(req),
     getSession: manager.getState,
@@ -290,12 +305,16 @@ async function phone(
           schema: deletionStatusResponseSchema,
         })
       ).status,
+    subscribeSession: manager.subscribe,
+    onCheckFailed,
     now: () => clock.now,
   });
 
   if (options.signedIn ?? true) {
     await manager.signIn({ email: 'a@example.com', password: PASSWORD });
     await settle(); // the workout store reads this account's files
+  } else if (options.bootstrap ?? true) {
+    await manager.bootstrap();
   }
 
   const deleteRequests = () => requests.filter((r) => r.path === '/api/v1/me/delete');
@@ -309,6 +328,14 @@ async function phone(
   };
   /** Closes the app and opens it again on the same phone, signed out. */
   const restart = () => phone({ ...options, files, device, server, vault, signedIn: false });
+  /** Puts a stored refresh token on this phone, as a session kept from an earlier run. */
+  const storeToken = (token: string) => {
+    stored = token;
+  };
+  /** The account the fake server signs in or refreshes. */
+  const actAs = (id: string) => {
+    current = id;
+  };
   return {
     manager,
     workouts,
@@ -326,6 +353,10 @@ async function phone(
     filesOf,
     signInAs,
     restart,
+    storeToken,
+    actAs,
+    onCheckFailed,
+    request,
   };
 }
 
@@ -1093,6 +1124,135 @@ describe('deletion receipts', () => {
   });
 });
 
+describe('local-only removal and the list of unfinished deletions', () => {
+  /** A 503 left A locked; the app was then reopened signed out. */
+  async function lockedThenReopened() {
+    const p = await phone({ onDelete: locksThenFails });
+    await queueWorkout(p);
+    await p.deletion.deleteAccount({ ...DELETE, acknowledgedUnsynced: 1 });
+    return p.restart();
+  }
+
+  it('lists unfinished deletions with the last answer, and flags a receipt past 30 days', async () => {
+    const p = await lockedThenReopened();
+    await expect(p.deletion.localDeletions()).resolves.toEqual([
+      {
+        userId: A,
+        requestedAt: new Date(NOW).toISOString(),
+        serverStatus: 'unchecked',
+        receiptExpired: false,
+        signedIn: false,
+      },
+    ]);
+    await p.deletion.reconcile();
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([{ serverStatus: 'pending' }]);
+    p.clock.now += 31 * 86_400_000;
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([{ receiptExpired: true }]);
+  });
+
+  it("removes only that account's files, marker and receipt, and asks the server nothing", async () => {
+    const p = await lockedThenReopened();
+    const before = p.statusRequests().length;
+    await expect(p.deletion.removeLocalData(A)).resolves.toEqual({ status: 'removed' });
+    expect(p.filesOf(A)).toEqual([]);
+    expect(await p.markers.list()).toEqual([]);
+    expect(p.vault.data.size).toBe(0);
+    expectOthersKept(p);
+    expect(p.statusRequests()).toHaveLength(before);
+    expect(p.deleteRequests()).toHaveLength(0);
+    // The server's account is untouched: it is still locked, not deleted.
+    expect(p.server.account[A]).toBe('locked');
+    await expect(p.deletion.localDeletions()).resolves.toEqual([]);
+  });
+
+  it('touches nothing for an account with no deletion requested on this phone', async () => {
+    const p = await phone({ signedIn: false });
+    await expect(p.deletion.removeLocalData(B)).resolves.toEqual({ status: 'not-pending' });
+    expectOthersKept(p);
+  });
+
+  it('never removes the signed-in account, even with a marker', async () => {
+    const files = createMemoryStorage({
+      ...OTHER_FILES,
+      [DELETION_MARKERS_FILE]: [
+        { userId: B, requestedAt: '2026-12-22T00:00:00.000Z', confirmed: false },
+      ],
+    });
+    const p = await phone({ files, userId: B });
+    // Still listed, flagged as the account in use: signing in does not hide the request.
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { userId: B, signedIn: true, serverStatus: 'unchecked' },
+    ]);
+    await expect(p.deletion.removeLocalData(B)).resolves.toEqual({ status: 'signed-in' });
+    expect(p.filesOf(B)).toEqual([`active-workout-${B}`, `pending-workouts-${B}`]);
+    await expect(p.markers.list()).resolves.toHaveLength(1);
+  });
+
+  it('signing in again neither cancels nor hides a request, and nothing is removed for it', async () => {
+    const p = await lockedThenReopened();
+    await p.deletion.reconcile(); // pending
+    // The owner signs in to another account on this phone: A's request stays, with its status.
+    await p.signInAs(B);
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { userId: A, signedIn: false, serverStatus: 'pending' },
+    ]);
+    expect(p.filesOf(A)).toEqual(QUEUED_A);
+    expect(p.vault.data.has(A)).toBe(true);
+  });
+
+  it('tells subscribers after every check, so a changed status is shown even with nothing cleaned', async () => {
+    const p = await lockedThenReopened();
+    const listener = jest.fn();
+    const unsubscribe = p.deletion.subscribe(listener);
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [], waiting: [A] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    await p.deletion.reconcile();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a deletion confirmed by a later check as settled; never one removed by the user', async () => {
+    const p = await lockedThenReopened();
+    expect(p.deletion.settledDeletions()).toEqual([]);
+    await p.deletion.reconcile(); // still pending: not settled
+    expect(p.deletion.settledDeletions()).toEqual([]);
+    p.server.account[A] = 'deleted';
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [A], waiting: [] });
+    expect(p.deletion.settledDeletions()).toEqual([
+      { userId: A, requestedAt: new Date(NOW).toISOString() },
+    ]);
+    await expect(p.deletion.localDeletions()).resolves.toEqual([]);
+
+    const q = await lockedThenReopened();
+    await expect(q.deletion.removeLocalData(A)).resolves.toEqual({ status: 'removed' });
+    await q.deletion.reconcile();
+    expect(q.deletion.settledDeletions()).toEqual([]);
+  });
+
+  it('if the files cannot be removed, the marker and receipt stay', async () => {
+    const p = await lockedThenReopened();
+    const remove = p.files.remove;
+    p.files.remove = async (name) => {
+      if (name.startsWith('pending-workouts-')) throw new Error('file in use');
+      return remove(name);
+    };
+    await expect(p.deletion.removeLocalData(A)).resolves.toEqual({ status: 'failed' });
+    expect(await markerOf(p)).toMatchObject({ confirmed: false });
+    expect(p.vault.data.size).toBe(1);
+  });
+
+  it('tells subscribers when the list changes', async () => {
+    const p = await lockedThenReopened();
+    const listener = jest.fn();
+    const unsubscribe = p.deletion.subscribe(listener);
+    await p.deletion.removeLocalData(A);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    await p.deletion.removeLocalData(A);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('late work and other accounts', () => {
   it('an upload still running when the deletion is confirmed cannot bring the queue back', async () => {
     const upload = deferred<never>();
@@ -1154,6 +1314,94 @@ describe('late work and other accounts', () => {
   });
 });
 
+describe('keeping the account (the explicit, authenticated cancellation)', () => {
+  /** Signed in as A with an unconfirmed deletion of A requested on this phone. */
+  async function signedInWithRequest(confirmed = false) {
+    const files = createMemoryStorage({
+      ...OTHER_FILES,
+      [`pending-workouts-${A}`]: [{ request: { clientId: 'a-queued' }, error: null }],
+      [DELETION_MARKERS_FILE]: [{ userId: A, requestedAt: '2026-12-22T00:00:00.000Z', confirmed }],
+    });
+    const vault = createMemoryReceiptVault({ [A]: testReceipt() });
+    return phone({ files, vault });
+  }
+
+  it('signing in alone keeps the request', async () => {
+    const p = await signedInWithRequest();
+    await p.deletion.reconcile();
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { userId: A, signedIn: true },
+    ]);
+    expect(p.vault.data.has(A)).toBe(true);
+  });
+
+  it('after the server accepts the session of an active account, forgets the request and keeps the workouts', async () => {
+    const p = await signedInWithRequest();
+    const listener = jest.fn();
+    p.deletion.subscribe(listener);
+    await expect(p.deletion.keepAccount()).resolves.toEqual({ status: 'kept' });
+    await expect(p.markers.list()).resolves.toEqual([]);
+    expect(p.vault.data.has(A)).toBe(false);
+    expect(p.filesOf(A)).toEqual(QUEUED_A); // the workouts stay
+    expect(p.statusRequests()).toHaveLength(0); // the account in use is never asked about
+    expect(listener).toHaveBeenCalled();
+    expectOthersKept(p);
+    expect(p.manager.getState().status).toBe('signedIn');
+    await expect(p.deletion.localDeletions()).resolves.toEqual([]);
+  });
+
+  it('changes nothing when the server cannot be reached', async () => {
+    const p = await signedInWithRequest();
+    p.server.meFails = offline;
+    await expect(p.deletion.keepAccount()).resolves.toEqual({
+      status: 'not-confirmed',
+      message: KEEP_MESSAGES.notConfirmed,
+    });
+    await expect(p.markers.list()).resolves.toHaveLength(1);
+    expect(p.vault.data.has(A)).toBe(true);
+    expect(p.statusRequests()).toHaveLength(0);
+  });
+
+  it('changes nothing when the server refuses the session (a locked or deleted account)', async () => {
+    const p = await signedInWithRequest();
+    p.server.account[A] = 'locked';
+    p.server.revoked[A] = true;
+    await expect(p.deletion.keepAccount()).resolves.toEqual({
+      status: 'not-confirmed',
+      message: KEEP_MESSAGES.ended,
+    });
+    await expect(p.markers.list()).resolves.toHaveLength(1);
+    expect(p.vault.data.has(A)).toBe(true);
+    expect(p.statusRequests()).toHaveLength(0);
+  });
+
+  it('refuses without a request for the signed-in account, a confirmed deletion, or no sign-in', async () => {
+    const none = await phone();
+    await expect(none.deletion.keepAccount()).resolves.toEqual({ status: 'not-pending' });
+
+    const done = await signedInWithRequest(true);
+    await expect(done.deletion.keepAccount()).resolves.toEqual({ status: 'not-pending' });
+    await expect(done.markers.list()).resolves.toHaveLength(1);
+
+    const out = await signedInWithRequest();
+    await out.manager.signOut();
+    await expect(out.deletion.keepAccount()).resolves.toEqual({ status: 'signed-out' });
+    await expect(out.markers.list()).resolves.toHaveLength(1);
+  });
+
+  it("never forgets another account's request", async () => {
+    const files = createMemoryStorage({
+      ...OTHER_FILES,
+      [DELETION_MARKERS_FILE]: [
+        { userId: B, requestedAt: '2026-12-22T00:00:00.000Z', confirmed: false },
+      ],
+    });
+    const p = await phone({ files });
+    await expect(p.deletion.keepAccount()).resolves.toEqual({ status: 'not-pending' });
+    await expect(p.markers.list()).resolves.toHaveLength(1);
+  });
+});
+
 describe('forgetAccount', () => {
   it("removes only that account's two files, and is safe to repeat", async () => {
     const p = await phone();
@@ -1175,6 +1423,26 @@ describe('forgetAccount', () => {
   });
 });
 
+describe('hasLocalDeletions', () => {
+  it('says whether any unfinished request is on this phone, and rejects when it cannot tell', async () => {
+    const none = await phone({ signedIn: false });
+    await expect(none.deletion.hasLocalDeletions()).resolves.toBe(false);
+
+    const files = createMemoryStorage({
+      ...OTHER_FILES,
+      [DELETION_MARKERS_FILE]: [
+        { userId: B, requestedAt: '2026-12-22T00:00:00.000Z', confirmed: false },
+      ],
+    });
+    const some = await phone({ files, signedIn: false });
+    await expect(some.deletion.hasLocalDeletions()).resolves.toBe(true);
+    expect(some.statusRequests()).toHaveLength(0); // read only: the server is not asked
+
+    jest.spyOn(some.markers, 'list').mockRejectedValueOnce(new Error('unreadable'));
+    await expect(some.deletion.hasLocalDeletions()).rejects.toThrow('unreadable');
+  });
+});
+
 describe('deletion markers', () => {
   it('adds one entry per account, confirms and removes it, and deletes the file when empty', async () => {
     const files = createMemoryStorage();
@@ -1189,5 +1457,231 @@ describe('deletion markers', () => {
     ]);
     await Promise.all([markers.remove(A), markers.remove(B), markers.remove(B)]);
     expect(files.data.has(DELETION_MARKERS_FILE)).toBe(false);
+  });
+});
+
+describe('status checks after a relaunch', () => {
+  const timedOut = () => new ApiClientError('TIMEOUT', 'The server took too long to respond.');
+  const RECEIPT = 'r'.repeat(43);
+
+  /** A slow server: answers `status` after `delayMs`, or never if the request is aborted first. */
+  function slowFetch(delayMs: number, status = 'deleted') {
+    return jest.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(
+            () =>
+              resolve({
+                ok: true,
+                status: 200,
+                headers: { get: () => null },
+                json: async () => ({ status }),
+              }),
+            delayMs,
+          );
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          });
+        }),
+    ) as unknown as typeof fetch & jest.Mock;
+  }
+
+  it('waits up to 30 seconds: an answer after 12 seconds is still an answer', async () => {
+    expect(DELETION_STATUS_TIMEOUT_MS).toBe(30_000);
+    jest.useFakeTimers();
+    try {
+      const fetchImpl = slowFetch(12_000);
+      const answer = checkDeletionStatus(RECEIPT, { baseUrl: 'http://fito.test', fetchImpl });
+      await jest.advanceTimersByTimeAsync(12_000);
+      await expect(answer).resolves.toBe('deleted');
+      const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(`http://fito.test${STATUS_PATH}`);
+      expect(init.method).toBe('POST');
+      expect(init.headers).not.toHaveProperty('Authorization'); // public: never a token
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives up only after 30 seconds, as a timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      const answer = checkDeletionStatus(RECEIPT, {
+        baseUrl: 'http://fito.test',
+        fetchImpl: slowFetch(60_000),
+      });
+      const outcome = expect(answer).rejects.toMatchObject({ code: 'TIMEOUT' });
+      let settled = false;
+      void answer.catch(() => undefined).finally(() => (settled = true));
+      await jest.advanceTimersByTimeAsync(DELETION_STATUS_TIMEOUT_MS - 1);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      await outcome;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  /**
+   * A deletion requested on this phone, unconfirmed, with its receipt and A's workouts, and the
+   * app reopened with A's session still stored: `bootstrap` has not run yet.
+   */
+  async function reopened(account: 'deleted' | 'active') {
+    const receipt = testReceipt();
+    const server: FakeServer = {
+      account: account === 'deleted' ? { [A]: 'deleted' } : {},
+      revoked: account === 'deleted' ? { [A]: true } : {},
+      offlineAfterDelete: false,
+      receipts: { [receipt]: A },
+      expired: new Set(),
+    };
+    const files = createMemoryStorage({
+      ...OTHER_FILES,
+      [`pending-workouts-${A}`]: [{ request: { clientId: 'a-queued' }, error: null }],
+      [DELETION_MARKERS_FILE]: [
+        { userId: A, requestedAt: new Date(NOW).toISOString(), confirmed: false },
+      ],
+    });
+    const vault = createMemoryReceiptVault({ [A]: receipt });
+    const p = await phone({ files, server, vault, signedIn: false, bootstrap: false });
+    p.storeToken('refresh-kept'.padEnd(43, 'x'));
+    return { p, receipt };
+  }
+
+  const notice = (p: Phone) => {
+    const s = p.manager.getState();
+    return s.status === 'signedOut' ? (s.notice ?? null) : s.status;
+  };
+
+  it('a timed-out check is recorded as a failed check, never as confirmation', async () => {
+    const { p, receipt } = await reopened('deleted');
+    await p.manager.bootstrap();
+    p.server.statusFails = timedOut;
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [], waiting: [A] });
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { userId: A, serverStatus: 'unknown' },
+    ]);
+    expect(await markerOf(p)).toMatchObject({ confirmed: false });
+    expect(p.filesOf(A)).toEqual(QUEUED_A);
+    expect(await p.vault.load(A)).toBe(receipt);
+    expect(notice(p)).toBe(SESSION_ENDED);
+    // Only the error code is reported, never the receipt.
+    expect(p.onCheckFailed.mock.calls).toEqual([['TIMEOUT']]);
+    expect(JSON.stringify(p.onCheckFailed.mock.calls)).not.toContain(receipt);
+  });
+
+  it('a later answer replaces the failed check, and subscribers are told each time', async () => {
+    const { p } = await reopened('active');
+    p.server.refreshFails = offline; // A's session cannot be resumed, so A is not signed in
+    await p.manager.bootstrap();
+    const seen: string[] = [];
+    p.deletion.subscribe(() => {
+      void p.deletion.localDeletions().then((list) => seen.push(list[0]?.serverStatus ?? 'none'));
+    });
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { serverStatus: 'unchecked' },
+    ]);
+
+    p.server.statusFails = timedOut;
+    await p.deletion.reconcile();
+    await settle();
+    expect(seen).toEqual(['unknown']);
+
+    delete p.server.statusFails;
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [], waiting: [A] });
+    await settle();
+    expect(seen).toEqual(['unknown', 'not_found']);
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { serverStatus: 'not_found' },
+    ]);
+    expect(p.filesOf(A)).toEqual(QUEUED_A);
+  });
+
+  it('launch reconciliation waits for the stored session to finish loading', async () => {
+    const { p } = await reopened('deleted');
+    expect(p.manager.getState().status).toBe('loading');
+    const launch = p.deletion.reconcile();
+    await settle();
+    expect(p.statusRequests()).toHaveLength(0); // nothing asked while the session is unknown
+    expect(await markerOf(p)).toMatchObject({ confirmed: false });
+
+    await p.manager.bootstrap(); // the server refuses A's session: A is not signed in
+    await expect(launch).resolves.toEqual({ cleaned: [A], waiting: [] });
+    expect(p.statusRequests()).toHaveLength(1);
+    expect(p.filesOf(A)).toEqual([]);
+    expectOthersKept(p);
+  });
+
+  it('a session restored at launch is never asked about, at launch or on return to the app', async () => {
+    const { p, receipt } = await reopened('active');
+    const slowRefresh = deferred<void>();
+    p.server.refreshGate = slowRefresh.promise;
+    // As in the root layout: both start at launch, and resuming the session is slow.
+    const resuming = p.manager.bootstrap();
+    const launch = p.deletion.reconcile();
+    const foreground = p.deletion.reconcileIfDue(); // throttled: the launch check just ran
+    expect(foreground).toBeNull();
+    await settle();
+    expect(p.manager.getState().status).toBe('loading');
+    expect(p.statusRequests()).toHaveLength(0);
+
+    slowRefresh.resolve();
+    await resuming;
+    expect(p.manager.getState()).toMatchObject({ status: 'signedIn', user: { id: A } });
+    await expect(launch).resolves.toEqual({ cleaned: [], waiting: [A] });
+
+    p.clock.now += FOREGROUND_RECONCILE_INTERVAL_MS;
+    await expect(p.deletion.reconcileIfDue()).resolves.toEqual({ cleaned: [], waiting: [A] });
+    expect(p.statusRequests()).toHaveLength(0);
+    expect(p.onCheckFailed).not.toHaveBeenCalled();
+    await expect(p.deletion.localDeletions()).resolves.toMatchObject([
+      { userId: A, signedIn: true, serverStatus: 'unchecked' },
+    ]);
+    expect(p.filesOf(A)).toEqual(QUEUED_A);
+    expect(await p.vault.load(A)).toBe(receipt);
+  });
+
+  it('a revoked session and a confirmed deletion show the deletion notice (session ended first)', async () => {
+    const { p } = await reopened('deleted');
+    await p.manager.bootstrap();
+    expect(notice(p)).toBe(SESSION_ENDED);
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [A], waiting: [] });
+    await settle();
+    expect(notice(p)).toBe(ACCOUNT_DELETED_NOTICE);
+  });
+
+  it('the same when the receipt confirms the deletion before the session has ended', async () => {
+    const { p } = await reopened('deleted');
+    p.server.refreshFails = offline;
+    await p.manager.bootstrap();
+    expect(p.manager.getState().status).toBe('unreachable');
+    await expect(p.deletion.reconcile()).resolves.toEqual({ cleaned: [A], waiting: [] });
+    await settle();
+    expect(p.manager.getState().status).toBe('unreachable'); // no notice to replace yet
+
+    delete p.server.refreshFails;
+    await p.manager.bootstrap(); // the retry: the server refuses the session
+    await settle();
+    expect(notice(p)).toBe(ACCOUNT_DELETED_NOTICE);
+  });
+
+  it('never replaces an unrelated notice, or the notice of a session started since', async () => {
+    const other = 'Your password was changed. Sign in again.';
+    const { p } = await reopened('deleted');
+    await p.manager.bootstrap();
+    await p.manager.endSession(other);
+    await p.deletion.reconcile();
+    await settle();
+    expect(notice(p)).toBe(other);
+
+    const { p: q } = await reopened('deleted');
+    q.server.refreshFails = offline;
+    await q.manager.bootstrap();
+    await expect(q.deletion.reconcile()).resolves.toEqual({ cleaned: [A], waiting: [] });
+    await q.signInAs(B); // another account signs in, and its own session later ends
+    await q.manager.endSession(SESSION_ENDED);
+    await settle();
+    expect(notice(q)).toBe(SESSION_ENDED);
   });
 });

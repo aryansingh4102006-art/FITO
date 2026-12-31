@@ -1,9 +1,13 @@
-import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import type { AccountDeletion } from '@/lib/account/delete-account';
 import { ApiClientError } from '@/lib/api/client';
 import { session } from '@/lib/auth/session';
 import { renderScreen } from '@/test/render';
 import { describeAuthFailure } from '../errors';
-import { SessionUnavailableScreen } from '../screens/SessionUnavailableScreen';
+import {
+  PENDING_DELETION_NOTE,
+  SessionUnavailableScreen,
+} from '../screens/SessionUnavailableScreen';
 import { SignInScreen } from '../screens/SignInScreen';
 import { SignUpScreen } from '../screens/SignUpScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
@@ -181,8 +185,48 @@ describe('WelcomeScreen and SessionUnavailableScreen', () => {
   it('retries the session from the unavailable screen', async () => {
     const bootstrap = jest.spyOn(session, 'bootstrap').mockResolvedValue();
     const user = userEvent.setup();
-    await renderScreen(<SessionUnavailableScreen />);
+    await renderScreen(<SessionUnavailableScreen deletion={records(async () => false)} />);
     await user.press(screen.getByTestId('session-retry'));
     expect(bootstrap).toHaveBeenCalled();
+  });
+});
+
+/** A deletion module that only answers whether this phone holds an unfinished request. */
+const records = (hasLocalDeletions: () => Promise<boolean>) =>
+  ({ hasLocalDeletions: jest.fn(hasLocalDeletions) }) as unknown as AccountDeletion;
+const SAFE = /Your account is safe/;
+
+describe('SessionUnavailableScreen and deletions requested on this phone', () => {
+  it('says the account is safe when no deletion was requested on this phone', async () => {
+    await renderScreen(<SessionUnavailableScreen deletion={records(async () => false)} />);
+    expect(await screen.findByText(SAFE)).toBeOnTheScreen();
+    expect(screen.queryByText(new RegExp(PENDING_DELETION_NOTE))).toBeNull();
+  });
+
+  it('with an unconfirmed deletion, says so instead, and never that the account is safe', async () => {
+    await renderScreen(<SessionUnavailableScreen deletion={records(async () => true)} />);
+    expect(await screen.findByText(new RegExp(PENDING_DELETION_NOTE))).toBeOnTheScreen();
+    expect(screen.queryByText(SAFE)).toBeNull();
+    // Neutral: it does not claim the deletion happened either.
+    expect(screen.queryByText(/has been deleted|was deleted/)).toBeNull();
+    expect(screen.getByTestId('session-retry')).toBeOnTheScreen();
+  });
+
+  it('promises nothing when the records cannot be read, or before they have been', async () => {
+    let fail!: (error: unknown) => void;
+    const pending = new Promise<boolean>((_, reject) => {
+      fail = reject;
+    });
+    await renderScreen(<SessionUnavailableScreen deletion={records(() => pending)} />);
+    expect(screen.getByText(/Check your connection, then try again\.$/)).toBeOnTheScreen();
+    expect(screen.queryByText(SAFE)).toBeNull();
+
+    await act(async () => {
+      fail(new Error('unreadable'));
+      await pending.catch(() => undefined);
+    });
+    expect(screen.getByText(/Check your connection, then try again\.$/)).toBeOnTheScreen();
+    expect(screen.queryByText(SAFE)).toBeNull();
+    expect(screen.queryByText(new RegExp(PENDING_DELETION_NOTE))).toBeNull();
   });
 });

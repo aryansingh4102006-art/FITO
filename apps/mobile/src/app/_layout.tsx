@@ -106,6 +106,7 @@ export default function RootLayout() {
               name="edit-profile"
               options={{ presentation: 'modal', gestureEnabled: false }}
             />
+            <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
             <Stack.Screen name="training/plans" />
             <Stack.Screen name="training/plan/[id]" />
             <Stack.Screen name="training/history" />

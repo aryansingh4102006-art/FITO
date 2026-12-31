@@ -11,9 +11,11 @@ import {
   ShieldCheck,
   Smartphone,
   Target,
+  Trash2,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { PendingDeletionNotice } from '@/features/account-deletion';
 import { LegalDocumentList } from '@/features/legal';
 import { GOALS, labelOf } from '@/features/onboarding';
 import { PrivacyPermissions } from '../components/PrivacyPermissions';
@@ -44,6 +46,7 @@ export function ProfileScreen() {
     <Screen testID="profile-screen">
       <ScreenHeader eyebrow="Account" title="Profile" />
 
+      <PendingDeletionSection />
       <AccountSection />
       <PlanSection />
 
@@ -86,8 +89,15 @@ export function ProfileScreen() {
       <PrivacyPermissions />
       <SectionHeader title="Policies" />
       <LegalDocumentList />
+      <DeleteAccountSection />
     </Screen>
   );
+}
+
+/** Signing in must not hide a deletion this phone requested that is not finished. */
+function PendingDeletionSection() {
+  const state = useSession();
+  return state.status === 'signedIn' ? <PendingDeletionNotice /> : null;
 }
 
 function AccountSection() {
@@ -158,6 +168,36 @@ function AccountSection() {
             }}
             testID="account-sign-out"
           />
+        </View>
+      </Card>
+    </>
+  );
+}
+
+/** The way to delete the account, last on the screen and visually apart from everyday actions. */
+function DeleteAccountSection() {
+  const state = useSession();
+  if (state.status !== 'signedIn') return null;
+  return (
+    <>
+      <SectionHeader title="Delete account" />
+      <Card>
+        <View style={styles.privacy}>
+          <View style={styles.warningLeading}>
+            <Icon icon={Trash2} size={18} color="warning" />
+          </View>
+          <View style={styles.privacyText}>
+            <Text variant="body.md" color="textSecondary">
+              Permanently delete your FITO account and everything linked to it. You will be asked
+              for your password first.
+            </Text>
+            <Button
+              label="Delete account"
+              variant="secondary"
+              onPress={() => router.push('/delete-account')}
+              testID="profile-delete-account"
+            />
+          </View>
         </View>
       </Card>
     </>
@@ -278,6 +318,14 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: radius.md,
     backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  warningLeading: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

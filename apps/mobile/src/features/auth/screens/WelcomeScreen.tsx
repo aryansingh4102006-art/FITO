@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { Dumbbell, ShieldCheck, TrendingUp } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
+import { PendingDeletionNotice } from '@/features/account-deletion';
+import { ACCOUNT_DELETED_NOTICE, type AccountDeletion } from '@/lib/account/delete-account';
 import { session } from '@/lib/auth/session';
 import { colors, radius, space } from '@/theme';
 import { Button, Card, Icon, Text, type IconComponent } from '@/ui';
@@ -20,11 +22,18 @@ const POINTS: { icon: IconComponent; title: string; body: string }[] = [
   {
     icon: ShieldCheck,
     title: 'Your data stays yours',
-    body: 'Never sold, never used for ads. Export or delete it anytime.',
+    body: 'Never sold, never used for ads. You can delete your account anytime.',
   },
 ];
 
-export function WelcomeScreen({ notice }: { notice?: string }) {
+export function WelcomeScreen({
+  notice,
+  deletion,
+}: {
+  notice?: string;
+  /** For tests: the deletion module whose unconfirmed deletions to offer. */
+  deletion?: AccountDeletion;
+}) {
   return (
     <AuthScreen
       eyebrow="FITO"
@@ -42,7 +51,14 @@ export function WelcomeScreen({ notice }: { notice?: string }) {
         ) : null
       }
     >
-      {notice ? <FormBanner tone="error" message={notice} /> : null}
+      {notice ? (
+        // Success only for the notice a server-confirmed deletion leaves.
+        <FormBanner
+          tone={notice === ACCOUNT_DELETED_NOTICE ? 'success' : 'error'}
+          message={notice}
+        />
+      ) : null}
+      <PendingDeletionNotice onOpen={() => router.push('/local-data')} deletion={deletion} />
       <Card>
         <View style={styles.points}>
           {POINTS.map((point) => (
