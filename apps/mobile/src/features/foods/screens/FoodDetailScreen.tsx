@@ -239,7 +239,7 @@ export function FoodDetailScreen({
     );
 
   return (
-    <FoodFrame testID="food-detail" footer={footer}>
+    <FoodFrame testID="food-detail" keyboard footer={footer}>
       <StackHeader
         eyebrow={FOOD_CATEGORY_LABELS[food.category]}
         title={food.name}

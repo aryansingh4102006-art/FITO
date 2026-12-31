@@ -23,3 +23,4 @@ export { SegmentedControl, type SegmentedControlProps } from './components/Segme
 export { StepProgress, type StepProgressProps } from './components/StepProgress';
 export { IconButton, type IconButtonProps } from './components/IconButton';
 export { LineChart, BarChart, Sparkline, compactNumber, type Bar, type LineSeries } from './charts';
+export { useKeyboardReveal, revealDelta, KEYBOARD_REVEAL_MARGIN } from './primitives/keyboard';

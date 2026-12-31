@@ -85,6 +85,7 @@ export function ResetPasswordScreen({ email = '' }: { email?: string }) {
       title="Enter your code"
       subtitle={`Check your email for a ${ONE_TIME_CODE_LENGTH}-digit code. It expires in 15 minutes.`}
       testID="reset-password-screen"
+      keyboard
       footer={
         <Button
           label="Send a new code"

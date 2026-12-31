@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import {
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -22,7 +21,7 @@ import { describeError } from '@/lib/api/errors';
 import { meStore } from '@/lib/account/me';
 import { session } from '@/lib/auth/session';
 import { colors, layout, motion, space } from '@/theme';
-import { Button, Icon, PressableScale, StepProgress, Text } from '@/ui';
+import { Button, Icon, PressableScale, StepProgress, Text, useKeyboardReveal } from '@/ui';
 import {
   buildUpdate,
   deviceTimeZone,
@@ -128,6 +127,8 @@ export function OnboardingScreen({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Edit profile only: on Android, pad above the keyboard and keep the focused field in view.
+  const kb = useKeyboardReveal(scroll, editing, 'padding');
   const [draft, setDraft] = useState<OnboardingDraft>(() => initial ?? initialDraft());
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -234,11 +235,7 @@ export function OnboardingScreen({
 
   const { Component } = copy;
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      testID="onboarding-screen"
-    >
+    <KeyboardAvoidingView style={styles.root} behavior={kb.behavior} testID="onboarding-screen">
       <View style={[styles.top, { paddingTop: insets.top + space[3] }]}>
         <View style={styles.topRow}>
           {index > 0 ? (
@@ -278,6 +275,7 @@ export function OnboardingScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        {...kb.scrollProps}
       >
         <Animated.View
           key={step}

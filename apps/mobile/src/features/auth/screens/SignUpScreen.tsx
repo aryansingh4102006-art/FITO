@@ -50,6 +50,7 @@ export function SignUpScreen() {
       title="Create your account"
       subtitle="Track training and nutrition, and see your progress over time."
       testID="sign-up-screen"
+      keyboard
       footer={
         <Button
           label="Already have an account? Sign in"

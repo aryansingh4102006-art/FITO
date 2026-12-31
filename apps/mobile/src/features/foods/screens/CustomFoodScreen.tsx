@@ -213,6 +213,7 @@ function CustomFoodForm({
   return (
     <FoodFrame
       testID="custom-food"
+      keyboard
       footer={
         <>
           {serverError ? (

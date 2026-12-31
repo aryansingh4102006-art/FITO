@@ -1,7 +1,16 @@
 import { getExercise, MUSCLE_LABELS } from '@fito/shared';
 import { AlertCircle, ChevronDown, Dumbbell, Plus, Trash2, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   activeWorkoutStore,
@@ -28,7 +37,7 @@ import {
   updateSet,
 } from '@/lib/training/workout';
 import { colors, fontFamily, layout, maxFontSizeMultiplier, radius, space } from '@/theme';
-import { Button, Card, EmptyState, Icon, IconButton, Text } from '@/ui';
+import { Button, Card, EmptyState, Icon, IconButton, Text, useKeyboardReveal } from '@/ui';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { LoadingCard } from '../components/QueryStates';
 import { RestTimerBar } from '../components/RestTimerBar';
@@ -68,6 +77,8 @@ function SessionView({
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const kb = useKeyboardReveal(scrollRef, !!w);
 
   // Capped at the rest length: the clock tick can be up to a second older than the tap.
   const restLeft = w?.rest ? Math.min(w.rest.totalSec, Math.ceil((w.rest.endsAt - now) / 1000)) : 0;
@@ -175,104 +186,111 @@ function SessionView({
         <Button label="Finish" onPress={confirmFinish} loading={saving} testID="session-finish" />
       </View>
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + (w.rest ? 140 : space[10]) },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        {message ? (
-          <Card testID="session-message">
-            <View style={styles.message}>
-              <Icon icon={AlertCircle} size={20} color="warning" />
-              <Text variant="body.md" style={styles.flex}>
-                {message}
-              </Text>
-              <IconButton
-                icon={X}
-                label="Dismiss"
-                onPress={() => setMessage(null)}
-                variant="ghost"
-              />
-            </View>
-          </Card>
-        ) : null}
+      {/* On Android, pad above the keyboard and keep the focused set field in view. Dragging the
+          list no longer closes the keyboard, so the lower sets can be reached while typing. */}
+      <KeyboardAvoidingView style={styles.flex} behavior={kb.behavior}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + (w.rest ? 140 : space[10]) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          {...kb.scrollProps}
+        >
+          {message ? (
+            <Card testID="session-message">
+              <View style={styles.message}>
+                <Icon icon={AlertCircle} size={20} color="warning" />
+                <Text variant="body.md" style={styles.flex}>
+                  {message}
+                </Text>
+                <IconButton
+                  icon={X}
+                  label="Dismiss"
+                  onPress={() => setMessage(null)}
+                  variant="ghost"
+                />
+              </View>
+            </Card>
+          ) : null}
 
-        {w.exercises.length === 0 ? (
-          <EmptyState
-            icon={Dumbbell}
-            title="Add your first exercise"
-            message="Pick from the library. Sets you tick off are saved on this phone as you go."
-            testID="session-no-exercises"
-          />
-        ) : null}
+          {w.exercises.length === 0 ? (
+            <EmptyState
+              icon={Dumbbell}
+              title="Add your first exercise"
+              message="Pick from the library. Sets you tick off are saved on this phone as you go."
+              testID="session-no-exercises"
+            />
+          ) : null}
 
-        {w.exercises.map((e, i) => (
-          <SessionExerciseCard
-            key={e.key}
-            exercise={e}
-            unit={unit}
-            isFirst={i === 0}
-            isLast={i === w.exercises.length - 1}
-            onSetChange={(setKey, patch) => store.update((x) => updateSet(x, e.key, setKey, patch))}
-            onToggleDone={(setKey) => {
-              let error: string | null = null;
-              store.update((x) => {
-                const r = toggleSetDone(x, e.key, setKey, Date.now());
-                error = r.error;
-                return r.workout;
-              });
-              setMessage(error);
-            }}
-            onCycleType={(setKey) => store.update((x) => cycleSetType(x, e.key, setKey))}
-            onRemoveSet={(setKey) =>
-              Alert.alert('Remove this set?', undefined, [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Remove',
-                  style: 'destructive',
-                  onPress: () => store.update((x) => removeSet(x, e.key, setKey)),
-                },
-              ])
-            }
-            onAddSet={() => store.update((x) => addSet(x, e.key))}
-            onRest={(sec) => store.update((x) => setRestTime(x, e.key, sec))}
-            onMove={(by) => store.update((x) => moveExercise(x, e.key, by))}
-            onRemove={() =>
-              Alert.alert(
-                'Remove exercise?',
-                `${getExercise(e.exerciseId)?.name ?? 'This exercise'} and its sets will be removed from this workout.`,
-                [
+          {w.exercises.map((e, i) => (
+            <SessionExerciseCard
+              key={e.key}
+              exercise={e}
+              unit={unit}
+              isFirst={i === 0}
+              isLast={i === w.exercises.length - 1}
+              onSetChange={(setKey, patch) =>
+                store.update((x) => updateSet(x, e.key, setKey, patch))
+              }
+              onToggleDone={(setKey) => {
+                let error: string | null = null;
+                store.update((x) => {
+                  const r = toggleSetDone(x, e.key, setKey, Date.now());
+                  error = r.error;
+                  return r.workout;
+                });
+                setMessage(error);
+              }}
+              onCycleType={(setKey) => store.update((x) => cycleSetType(x, e.key, setKey))}
+              onRemoveSet={(setKey) =>
+                Alert.alert('Remove this set?', undefined, [
                   { text: 'Cancel', style: 'cancel' },
                   {
                     text: 'Remove',
                     style: 'destructive',
-                    onPress: () => store.update((x) => removeExercise(x, e.key)),
+                    onPress: () => store.update((x) => removeSet(x, e.key, setKey)),
                   },
-                ],
-              )
-            }
-            onInfo={() => setInfoId(e.exerciseId)}
-          />
-        ))}
+                ])
+              }
+              onAddSet={() => store.update((x) => addSet(x, e.key))}
+              onRest={(sec) => store.update((x) => setRestTime(x, e.key, sec))}
+              onMove={(by) => store.update((x) => moveExercise(x, e.key, by))}
+              onRemove={() =>
+                Alert.alert(
+                  'Remove exercise?',
+                  `${getExercise(e.exerciseId)?.name ?? 'This exercise'} and its sets will be removed from this workout.`,
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Remove',
+                      style: 'destructive',
+                      onPress: () => store.update((x) => removeExercise(x, e.key)),
+                    },
+                  ],
+                )
+              }
+              onInfo={() => setInfoId(e.exerciseId)}
+            />
+          ))}
 
-        <Button
-          label="Add exercises"
-          leftIcon={Plus}
-          variant="secondary"
-          onPress={() => setPicking(true)}
-          testID="session-add-exercises"
-        />
-        <Button
-          label="Discard workout"
-          leftIcon={Trash2}
-          variant="ghost"
-          onPress={confirmDiscard}
-          testID="session-discard"
-        />
-      </ScrollView>
+          <Button
+            label="Add exercises"
+            leftIcon={Plus}
+            variant="secondary"
+            onPress={() => setPicking(true)}
+            testID="session-add-exercises"
+          />
+          <Button
+            label="Discard workout"
+            leftIcon={Trash2}
+            variant="ghost"
+            onPress={confirmDiscard}
+            testID="session-discard"
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       {w.rest && restLeft > 0 ? (
         <View style={[styles.restDock, { bottom: insets.bottom + space[3] }]}>

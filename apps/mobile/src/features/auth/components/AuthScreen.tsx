@@ -1,9 +1,15 @@
 import { CircleAlert, CircleCheck } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout, radius, space } from '@/theme';
-import { Icon, Text } from '@/ui';
+import { Icon, Text, useKeyboardReveal } from '@/ui';
 
 export interface AuthScreenProps {
   eyebrow?: string;
@@ -12,6 +18,12 @@ export interface AuthScreenProps {
   children: ReactNode;
   footer?: ReactNode;
   testID?: string;
+  /**
+   * On Android too, pad above the keyboard and scroll the focused field into view, so the fields
+   * and the submit button below them stay reachable (see useKeyboardReveal). Off by default; iOS
+   * always pads.
+   */
+  keyboard?: boolean;
 }
 
 /** Shared layout for the auth flow: brand eyebrow, title, form, footer; keyboard-aware. */
@@ -22,21 +34,28 @@ export function AuthScreen({
   children,
   footer,
   testID,
+  keyboard = false,
 }: AuthScreenProps) {
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const kb = useKeyboardReveal(scrollRef, keyboard, 'padding');
+  // The status-bar inset is on the container that does not scroll, so content never passes under
+  // the status bar; the first element stays at inset + space[10].
   return (
     <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.root, { paddingTop: insets.top }]}
+      behavior={kb.behavior}
       testID={testID}
     >
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + space[10], paddingBottom: insets.bottom + space[8] },
+          { paddingTop: space[10], paddingBottom: insets.bottom + space[8] },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        {...kb.scrollProps}
       >
         <View style={styles.header}>
           <Text variant="label.sm" color="primary">

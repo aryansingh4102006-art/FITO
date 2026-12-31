@@ -10,7 +10,7 @@ import {
   type RecentFoods,
 } from '@fito/shared';
 import { act, fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform } from 'react-native';
 import { diaryStore } from '@/lib/nutrition/diary';
 import { createFoodActions, foodCache, foodKeys } from '@/lib/nutrition/foods';
 import type { FoodsApi } from '@/lib/nutrition/foods-api';
@@ -264,6 +264,31 @@ describe('food detail', () => {
     };
     return { props, api, basket };
   }
+
+  it('keeps the Log button above the keyboard on Android (keyboard opt-in)', async () => {
+    const realOS = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      jest.spyOn(Keyboard, 'addListener').mockImplementation((() => ({
+        remove: jest.fn(),
+      })) as unknown as typeof Keyboard.addListener);
+      const seen: { behavior?: string; testID?: string }[] = [];
+      const render = KeyboardAvoidingView.prototype.render;
+      jest.spyOn(KeyboardAvoidingView.prototype, 'render').mockImplementation(function (
+        this: KeyboardAvoidingView,
+      ) {
+        seen.push(this.props as { behavior?: string; testID?: string });
+        return render.call(this);
+      });
+      const { props } = detail();
+      await renderScreen(<FoodDetailScreen {...props} />);
+      expect(seen.filter((p) => p.testID === 'food-detail').at(-1)?.behavior).toBe('padding');
+      expect(screen.getByTestId('food-log')).toBeOnTheScreen();
+    } finally {
+      Platform.OS = realOS;
+      jest.restoreAllMocks();
+    }
+  });
 
   it('recalculates nutrition as the quantity changes', async () => {
     const { props } = detail();
