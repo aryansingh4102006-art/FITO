@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StrengthScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function StrengthRoute() {
   const router = useRouter();

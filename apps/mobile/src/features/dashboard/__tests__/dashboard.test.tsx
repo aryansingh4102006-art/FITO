@@ -816,9 +816,7 @@ describe('HomeScreen', () => {
         diaryStore.apply(day);
         return day;
       });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert');
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     await renderScreen(<HomeScreen />);
     await screen.findByTestId('workout-start');
@@ -836,11 +834,13 @@ describe('HomeScreen', () => {
     expect(mockRouter.navigate).toHaveBeenCalledTimes(2);
 
     await user.press(screen.getByTestId('home-meal-lunch-delete'));
-    expect(alert).toHaveBeenCalledWith(
-      'Delete Lunch?',
+    expect(screen.getByTestId('home-delete-meal-dialog-title')).toHaveTextContent('Delete Lunch?');
+    expect(screen.getByTestId('home-delete-meal-dialog-message')).toHaveTextContent(
       'All 3 foods in lunch will be removed from today.',
-      expect.any(Array),
     );
+    expect(deleteEntry).not.toHaveBeenCalled();
+    await user.press(screen.getByTestId('home-delete-meal-dialog-confirm'));
+    expect(alert).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('home-meal-lunch')).toBeNull());
     expect(deleteEntry.mock.calls.map((c) => c[0])).toEqual(['e2', 'e3', 'e4']);
     expect(screen.getByTestId('kcal-eaten')).toHaveTextContent('150');
@@ -851,18 +851,31 @@ describe('HomeScreen', () => {
     jest
       .spyOn(diaryStore, 'deleteEntry')
       .mockRejectedValue(new ApiClientError('NETWORK_ERROR', 'offline'));
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     await renderScreen(<HomeScreen />);
     await screen.findByTestId('workout-start');
     await user.press(screen.getByTestId('home-meal-breakfast-delete'));
+    await user.press(screen.getByTestId('home-delete-meal-dialog-confirm'));
     await waitFor(() =>
       expect(alert).toHaveBeenLastCalledWith("Couldn't delete", expect.any(String)),
     );
     expect(screen.getByTestId('home-meal-breakfast')).toBeOnTheScreen();
     expect(screen.getByTestId('home-meal-breakfast-delete')).toBeOnTheScreen();
+  });
+
+  it('keeps the meal when its delete is cancelled', async () => {
+    diaryStore.apply(LOGGED_DAY);
+    const deleteEntry = jest.spyOn(diaryStore, 'deleteEntry');
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderScreen(<HomeScreen />);
+    await screen.findByTestId('workout-start');
+    await user.press(screen.getByTestId('home-meal-breakfast-delete'));
+    expect(screen.getByTestId('home-delete-meal-dialog')).toBeOnTheScreen();
+    await user.press(screen.getByTestId('home-delete-meal-dialog-cancel'));
+    expect(screen.queryByTestId('home-delete-meal-dialog')).toBeNull();
+    expect(deleteEntry).not.toHaveBeenCalled();
+    expect(screen.getByTestId('home-meal-breakfast')).toBeOnTheScreen();
   });
 
   it('opens the profile answers from the goal chip', async () => {

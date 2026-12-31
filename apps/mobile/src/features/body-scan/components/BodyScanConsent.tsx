@@ -1,6 +1,7 @@
 import { EyeOff, Lock, ShieldCheck, Sparkles, Undo2, X } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LegalLink } from '@/features/legal';
 import { colors, radius, space } from '@/theme';
 import { Button, Card, Icon, PressableScale, Text, type IconComponent } from '@/ui';
 
@@ -76,6 +77,7 @@ export function BodyScanConsent({ onAllow, onClose, saving, error }: BodyScanCon
             For adults only. Results are visible only to you.
           </Text>
         </View>
+        <LegalLink document="ai-body-scan-consent" label="Read the full consent" />
       </ScrollView>
       <View style={styles.actions}>
         {error ? (

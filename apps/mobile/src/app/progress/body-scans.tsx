@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { BodyScanHistoryScreen } from '@/features/body-scan';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function BodyScansRoute() {
   const router = useRouter();

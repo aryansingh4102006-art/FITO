@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { TrainScreen } from '@/features/training';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function TrainRoute() {
   const router = useRouter();

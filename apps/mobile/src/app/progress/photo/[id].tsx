@@ -1,5 +1,6 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { PhotoViewerScreen, photoRefFromParams } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function PhotoRoute() {
   const router = useRouter();

@@ -1,6 +1,7 @@
 import { foodRefSchema } from '@fito/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FoodItemScreen, backFrom, showDiary } from '@/features/foods';
+export { ErrorBoundary } from '@/features/errors';
 
 /** /food/item?source=catalog&id=roti: one food, ready to log to the meal being built. */
 export default function FoodItemRoute() {

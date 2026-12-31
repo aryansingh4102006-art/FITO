@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { PhotosScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function PhotosRoute() {
   const router = useRouter();

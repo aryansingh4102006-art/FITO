@@ -16,7 +16,7 @@ import { StackHeader } from '@/features/training/components/StackHeader';
 import { describeError } from '@/lib/api/errors';
 import { foodActions, useCustomFoods, type FoodActions } from '@/lib/nutrition/foods';
 import { colors, radius, space } from '@/theme';
-import { Button, Card, Icon, PressableScale, Text, TextField } from '@/ui';
+import { Button, Card, Icon, PressableScale, Text, TextField, useConfirm } from '@/ui';
 import { FoodFrame } from '../components/FoodFrame';
 
 const NUTRIENT_FIELDS = [
@@ -150,6 +150,7 @@ function CustomFoodForm({
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [nextKey, setNextKey] = useState(draft.servings.length);
+  const { confirm, dialog } = useConfirm();
 
   const patch = (next: Partial<Draft>) => setDraft((d) => ({ ...d, ...next }));
   const setNutrient = (key: NutrientKey, text: string) =>
@@ -187,32 +188,29 @@ function CustomFoodForm({
 
   const remove = () => {
     if (!food) return;
-    Alert.alert(
-      `Delete ${food.name}?`,
-      'It is removed from your foods and favourites. Meals already logged keep their values.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            setSaving(true);
-            actions
-              .deleteCustomFood(food.id)
-              .then(onDeleted)
-              .catch((e: unknown) => {
-                setSaving(false);
-                Alert.alert("Couldn't delete", describeError(e));
-              });
-          },
-        },
-      ],
-    );
+    void confirm({
+      title: `Delete ${food.name}?`,
+      message:
+        'It is removed from your foods and favourites. Meals already logged keep their values.',
+      confirmLabel: 'Delete',
+      testID: 'custom-food-delete-dialog',
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      setSaving(true);
+      actions
+        .deleteCustomFood(food.id)
+        .then(onDeleted)
+        .catch((e: unknown) => {
+          setSaving(false);
+          Alert.alert("Couldn't delete", describeError(e));
+        });
+    });
   };
 
   return (
     <FoodFrame
       testID="custom-food"
+      keyboard
       footer={
         <>
           {serverError ? (
@@ -358,6 +356,7 @@ function CustomFoodForm({
           testID="custom-food-delete"
         />
       ) : null}
+      {dialog}
     </FoodFrame>
   );
 }

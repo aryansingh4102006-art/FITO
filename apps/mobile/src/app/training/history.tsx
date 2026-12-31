@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { HistoryScreen } from '@/features/training';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function HistoryRoute() {
   const router = useRouter();

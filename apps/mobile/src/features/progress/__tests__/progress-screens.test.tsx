@@ -27,6 +27,7 @@ jest.setTimeout(15_000);
 
 jest.mock('expo-secure-store', () => ({ WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' }));
 jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
   useFocusEffect: (effect: () => void) =>
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
@@ -451,6 +452,18 @@ describe('PhotosScreen', () => {
     await userEvent.setup().press(screen.getByTestId('photo-consent-allow'));
     expect(mockApi.setPhotoConsent).toHaveBeenCalledWith(true);
     expect(await screen.findByTestId('photos-none')).toBeTruthy();
+  });
+
+  it('offers the full consent text before allowing, without allowing', async () => {
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    await renderScreen(<PhotosScreen {...props()} today="2026-12-20" />);
+    await userEvent.setup().press(screen.getByRole('link', { name: 'Read the full consent' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/legal/[id]',
+      params: { id: 'progress-photo-consent' },
+    });
+    expect(mockApi.setPhotoConsent).not.toHaveBeenCalled();
+    expect(screen.getByTestId('photo-consent')).toBeTruthy();
   });
 
   it('uploads a prepared photo with the chosen pose and day', async () => {

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { NutritionScreen } from '@/features/nutrition';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function NutritionRoute() {
   const router = useRouter();

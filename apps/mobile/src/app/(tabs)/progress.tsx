@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { ProgressScreen } from '@/features/progress';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function ProgressTab() {
   const router = useRouter();

@@ -2,11 +2,14 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, router, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { LaunchScreen } from '@/features/launch';
+import { accountDeletion } from '@/lib/account/delete-account';
 import { session } from '@/lib/auth/session';
 import { useSession } from '@/lib/auth/useSession';
 import { colors } from '@/theme';
 import { fontAssets } from '@/theme/fonts';
+export { ErrorBoundary } from '@/features/errors';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   /* already hidden (e.g. fast refresh) */
@@ -50,6 +53,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     void session.bootstrap();
+    // Finishes the on-phone clean-up of an account deletion the server confirmed earlier.
+    void accountDeletion.reconcile();
+    // And again when the app comes back to the foreground (at most every few minutes).
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void accountDeletion.reconcileIfDue();
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
@@ -96,6 +106,7 @@ export default function RootLayout() {
               name="edit-profile"
               options={{ presentation: 'modal', gestureEnabled: false }}
             />
+            <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
             <Stack.Screen name="training/plans" />
             <Stack.Screen name="training/plan/[id]" />
             <Stack.Screen name="training/history" />
@@ -156,6 +167,9 @@ export default function RootLayout() {
           <Stack.Protected guard={state.status === 'unreachable'}>
             <Stack.Screen name="session-unavailable" />
           </Stack.Protected>
+          {/* Legal documents open in every state: from sign-up (signed out), from consent
+              prompts in full-screen scanners (hence a modal above them) and from Profile. */}
+          <Stack.Screen name="legal/[id]" options={{ presentation: 'modal' }} />
         </Stack>
       )}
       {(launch === 'showing' || loading) && (

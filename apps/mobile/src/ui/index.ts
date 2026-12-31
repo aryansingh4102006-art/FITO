@@ -15,7 +15,14 @@ export { SectionHeader, type SectionHeaderProps } from './components/SectionHead
 export { StatTile, type StatDelta, type StatTileProps } from './components/StatTile';
 export { Checkbox, type CheckboxProps } from './components/Checkbox';
 export { Toggle, type ToggleProps } from './components/Toggle';
-export { ConfirmDialog, type ConfirmDialogProps } from './components/ConfirmDialog';
+export {
+  ConfirmDialog,
+  CONFIRM_REPEAT_GUARD_MS,
+  DESTRUCTIVE_CONFIRM_HINT,
+  type ConfirmDialogProps,
+  type ConfirmTone,
+} from './components/ConfirmDialog';
+export { useConfirm, type ConfirmOptions, type UseConfirm } from './components/useConfirm';
 export { TextField, type TextFieldProps } from './components/TextField';
 export { ChoiceCard, type ChoiceCardProps } from './components/ChoiceCard';
 export { Chip, type ChipProps } from './components/Chip';
@@ -23,3 +30,4 @@ export { SegmentedControl, type SegmentedControlProps } from './components/Segme
 export { StepProgress, type StepProgressProps } from './components/StepProgress';
 export { IconButton, type IconButtonProps } from './components/IconButton';
 export { LineChart, BarChart, Sparkline, compactNumber, type Bar, type LineSeries } from './charts';
+export { useKeyboardReveal, revealDelta, KEYBOARD_REVEAL_MARGIN } from './primitives/keyboard';

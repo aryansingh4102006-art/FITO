@@ -1,6 +1,7 @@
 import { mealSchema } from '@fito/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FoodSearchScreen, backFrom, showDiary } from '@/features/foods';
+export { ErrorBoundary } from '@/features/errors';
 
 /** /food/search?date=YYYY-MM-DD&meal=lunch: add foods to a meal (onboarded accounts only). */
 export default function FoodSearchRoute() {

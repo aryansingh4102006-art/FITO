@@ -1,5 +1,6 @@
 import type { MeResponse } from '@fito/shared';
 import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { Alert, StyleSheet } from 'react-native';
 import { meStore } from '@/lib/account/me';
 import { ApiClientError } from '@/lib/api/client';
@@ -325,5 +326,39 @@ describe('Profile → Privacy permissions', () => {
     };
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
     expect(style.minWidth).toBeGreaterThanOrEqual(48);
+  });
+});
+
+describe('Profile → Privacy documents', () => {
+  it('lets each permission be read in full before it is switched on, without changing it', async () => {
+    await open();
+    const user = userEvent.setup();
+    for (const [card, document] of [
+      ['ai-food-consent', 'ai-food-scan-consent'],
+      ['ai-body-consent', 'ai-body-scan-consent'],
+      ['photo-storage-consent', 'progress-photo-consent'],
+    ] as const) {
+      await user.press(screen.getByTestId(`${card}-details`));
+      expect(router.push).toHaveBeenLastCalledWith({
+        pathname: '/legal/[id]',
+        params: { id: document },
+      });
+      expect(toggle(card)).not.toBeChecked();
+    }
+    expect(consentPuts()).toEqual([]);
+  });
+
+  it('lists the policies under Privacy', async () => {
+    await open();
+    const list = screen.getByTestId('legal-documents');
+    for (const title of [
+      'Privacy Policy',
+      'Terms & Conditions',
+      'AI Food Scan Consent',
+      'AI Body Scan Consent',
+      'Progress Photo Storage Consent',
+      'Account Deletion and Data Retention',
+    ])
+      expect(within(list).getByText(title)).toBeOnTheScreen();
   });
 });

@@ -169,6 +169,10 @@ Import rules, enforced with ESLint `no-restricted-imports`:
 - Home shows the signed-in user's own targets (nothing logged yet); the preview dataset appears only in development preview mode.
 - Sign-out clears the device first, then revokes on the server, which is best effort when offline.
 
+### 3.3.2 Error boundaries
+
+Every route file in `src/app` (screens and layouts) has the line `export { ErrorBoundary } from '@/features/errors'`. Expo Router wraps the route in a React error boundary, so a render or lifecycle error shows the themed fallback (**Try again** re-renders the route, **Go to Home** replaces it with `/`) in that route's place. A crashing tab keeps the tab bar, and the root layout's boundary is the last resort. The fallback never shows error text in release builds. A test fails if a route file lacks the export. Errors in event handlers and promises are not caught by boundaries. Screens handle them where they happen, with their own error and retry states. There is no crash reporting (decision of 2026-12-21: error boundaries only, no external crash service for now).
+
 ### 3.4 Offline behaviour
 
 - TanStack Query keeps cached reads.
@@ -382,6 +386,7 @@ Fitness, body measurements and body photos are **sensitive personal (health-rela
 - **No selling or advertising use** of health data. No third-party analytics SDKs receive health values. Crash reporting, if added, has PII scrubbing turned on.
 - **Store compliance:** the Google Play Data safety form and Health apps declaration, Apple privacy nutrition labels, and camera permission strings that explain the purpose.
 - **Not a medical device.** In-app disclaimers on body scan, diet plans and the assistant. Users under 16 cannot sign up, and age is collected at onboarding.
+- **Legal documents (drafts, Phase 2.1).** The Privacy Policy, Terms & Conditions, the three consent texts (AI food scan, AI body scan, progress photo storage) and the Account Deletion and Data Retention policy live in `packages/shared/src/legal`, written from what is built. Each consent text carries the same version the server records with that consent. Missing business details are `[[TO BE PROVIDED: …]]` placeholders defined once in `legal/business.ts`; the app highlights them and shows a draft banner while any remain, and tests reject any email address, web address or phone number outside a placeholder. The app shows the documents at `/legal/[id]` in every session state: linked from sign-up, from each consent prompt and permission card, and from Profile → Privacy → Policies. **Before launch:** review by an Indian legal professional, a decision on the minimum age (the app accepts 16+, while the DPDP Act treats under-18s as children needing verifiable parental consent and the Gemini API terms exclude apps likely to be used by under-18s), the business details, and public web pages for the policy and deletion request (Phase 2.1 step 5).
 
 ## 9. Testing strategy
 

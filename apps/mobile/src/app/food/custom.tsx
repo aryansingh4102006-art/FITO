@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CustomFoodScreen, backFrom } from '@/features/foods';
+export { ErrorBoundary } from '@/features/errors';
 
 /** /food/custom creates a food (optionally ?name=); /food/custom?id=<id> edits one. */
 export default function CustomFoodRoute() {

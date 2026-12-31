@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BodyScanDetailScreen } from '@/features/body-scan';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function BodyScanDetailRoute() {
   const router = useRouter();

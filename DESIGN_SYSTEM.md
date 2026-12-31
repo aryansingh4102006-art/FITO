@@ -22,7 +22,7 @@ All values below are implemented in `apps/mobile/src/theme/tokens.ts`. Component
 | `color.secondary` | `#16C784` | Success, positive trends, completed sets, workout goals |
 | `color.textPrimary` | `#F2F5F3` | Headlines, body |
 | `color.textSecondary` | `#A3ADA6` | Supporting text |
-| `color.textMuted` | `#6B756E` | Captions, placeholders, disabled |
+| `color.textMuted` | `#858F88` | Captions, placeholders, disabled |
 | `color.warning` | `#F5B83D` | Caution, near limits |
 | `color.danger` | `#F25C54` | Destructive, errors |
 | `color.info` | `#5AB8F0` | Informational |
@@ -49,13 +49,25 @@ Macro colors are always paired with a label or icon. Color is never the only sig
 
 ### 1.4 Contrast
 
-Target WCAG AA.
-- `textPrimary` on `bg` is about 17:1 and `textSecondary` on `card` is about 7:1, so both pass.
-- `onPrimary` on `primary` is about 13:1 and passes.
-- `primary` lime as **text** on `card` passes AA for large or bold text only. Use it for numbers and headings, not for small body copy.
-- `textMuted` is reserved for non-essential text and placeholders.
+Target WCAG 2.x AA.
 
-These ratios are approximate design targets. Before Phase 0 closes, check each one with a contrast tool and record the measured values here.
+**Requirement:** every text colour token (`textPrimary`, `textSecondary`, `textMuted`) reaches at least **4.5:1** on every surface text can sit on. Those surfaces are `bg`, `bgElevated`, `card` and `cardPressed`, plus each colour of `gradient.heroCard`. `textMuted` carries essential text too (consent notes, disclaimers, field hints, placeholders, inactive tab labels), so it is held to the same bar; there is no "non-essential" exception. `src/theme/__tests__/contrast.test.ts` enforces this, and a token change that breaks it fails the tests.
+
+Measured ratios (WCAG 2.x relative luminance, rounded to 2 decimals for display; the tests compare unrounded values):
+
+| Text | `bg` | `bgElevated` | `card` | `cardPressed` | hero `#1A2A12` | hero `#121A14` |
+|---|---|---|---|---|---|---|
+| `textPrimary` `#F2F5F3` | 18.01 | 17.09 | 15.93 | 14.65 | 13.82 | 16.16 |
+| `textSecondary` `#A3ADA6` | 8.55 | 8.12 | 7.56 | 6.96 | 6.57 | 7.68 |
+| `textMuted` `#858F88` | 5.91 | 5.61 | 5.23 | 4.81 | 4.54 | 5.31 |
+
+- `onPrimary` on `primary`: 12.82.
+- Macro colours on `card` (always paired with a label): protein 6.98, carbs 8.57, fat 6.56; each is at least 6:1.
+- Hierarchy: `textMuted` stays darker than `textSecondary`, which stays darker than `textPrimary` (perceived lightness L* about 58, 70 and 96).
+- `textMuted` was `#6B756E` until Phase 2.2, which measured 3.17 to 4.13 on these surfaces and failed AA.
+- `primary` lime as **text** on `card` measures 11.60, so it meets the 4.5:1 normal-text threshold as well as the large-text one. Its use (actions, active states, key metrics; see §1.1) is a design role, not a contrast limit.
+
+**Disabled-control exemption.** A disabled or loading `Button` is drawn at 50% opacity, so its label falls below 4.5:1. The disabled primary button measures 3.84 on `bg`, 3.95 on `bgElevated` and 4.04 on `card`. WCAG 1.4.3 exempts text in inactive user-interface components, so this is accepted. The control must still expose `accessibilityState.disabled`, and the reason it is unavailable must be clear from the surrounding text or form errors. The exemption covers disabled controls only, never ordinary text.
 
 ## 2. Typography
 
@@ -211,6 +223,7 @@ Every component lives in `src/ui`, is typed, accepts `testID`, has accessibility
   Sections rise in once (`FadeInDown`, 50 ms stagger) and never loop; under Reduce Motion they appear at once and the rings and bars draw at their final value. Nutrition, meals, workout, body and week each have their own loading, error/offline (with retry) and empty state.
 - **AI Food Scanner** (`features/scan`, full-screen modal sliding up from the bottom): consent card (first time only) → full-bleed camera on `bg` with `ScanFrame`, torch, a large shutter and a gallery button (gallery remains when camera permission is refused) → preview with Retake / Replace and "Analyse meal" → analysing (photo under the scan line, step labels) → result: hero photo, "AI estimate" badge, totals card, meal `SegmentedControl` (preselected from the time of day), one `ScanItemCard` per item (editable name, ±10 g stepper, kcal, `NutrientPills`, confidence, remove with undo), a non-medical disclaimer, a "Save to {meal} · {kcal} kcal" button and "Retake photo" → saved state with "View today's diary" and "Scan another meal". A photo with no food shows a friendly no-food state with Retake. Errors keep the photo and offer Try again.
 - **AI Body Scanner** (`features/body-scan`, full-screen modal at `/scan/body`, no swipe-to-dismiss): its own consent card (what goes to Gemini, not stored, observations not measurements, withdrawal) → guide with pose `Chip`s (front, side, back; at least one) and per-pose positioning steps plus light / distance / visibility tips → camera per pose: lime corner brackets on a tall neck-to-feet frame with a hairline centre line, a pose pill ("Side · 2 of 3"), front/back camera switch, a self-timer button (10 s default, then off and 5 s, remembered for the whole scan) with a large lime countdown, gallery → review: one card per pose with thumbnail, on-device notes (sideways in `warning`, too small in `danger`, which disables "Analyse photos") and Retake → analysing (spinner, "10 to 30 seconds", Cancel) → result: summary card with a confidence `Badge`, photo-quality tips (`warning` icon), Visible development (protein blue icon, one row per area with its own confidence), Posture (carbs orange; "couldn't be assessed reliably" when not assessable), Body fat (visual estimate) (fat purple; a range such as "15–20%" in `heading.lg` with "not a measurement" copy, or "No estimate"), Areas to track, "Compared with your last scan" (Then / Now per area, overlapping ranges called out, no judgement of change), Limitations and the disclaimer → Save to history (with a keep-photos `Checkbox` only when photo storage is on) → saved state. Unanalysable photos show tips and Retake only. Progress shows a **Body Scan History** section (latest `BodyScanCard`, or an empty state with "Start a body scan"); history and detail screens reuse `BodyScanReport`.
+- **Screen error fallback** (✅ built, `features/errors/ErrorFallback`, shown by `RouteErrorBoundary`): when a screen fails to render, it appears in that screen's place; the tab bar and the rest of the app keep working. A `card` with a `warningBorder` hairline and 24 dp corners, a 64 dp amber `TriangleAlert` on `warningTint`, "Something went wrong" (`heading.md`, header role) and "This screen ran into a problem. Anything you already saved is safe. Try again, or go back to Home." (`body.md`, `textSecondary`). Then a full-width primary **Try again** and a secondary **Go to Home**, both at least 48 dp. While either action runs, both are disabled, so repeated taps do nothing. Announced at once as an assertive alert. The error message is shown only in development builds, never in release. It scrolls with large text.
 - **Profile → Privacy** (`features/profile/components/PrivacyPermissions`): the "Your health data stays yours" explanation card first, then one `ConsentToggleCard` per optional permission, each its own card: AI food photo analysis, AI body photo analysis and progress photo storage. Each card: a 40 dp icon tile (lime tint when on, `cardPressed` when off), the title, a status line ("On since 21 Dec 2026" in lime, "Off" muted, "Saving…" while pending), a `Toggle` on the right and the explanation below. Each switch sends only its own field to `PUT /me/consents` and moves only on the server's answer. Withdrawals that delete data (body analysis deletes unsaved scan results; photo storage deletes every photo) ask first in a `ConfirmDialog`, never the system Alert; food analysis deletes nothing and switches straight off. Results show inline and fade in: a lime success note (hidden after 4 s) or a `danger` error note with "Try again", which repeats the same change. All announced as a polite live region.
 - **Food logging** (`features/foods`, pushed screens over the tabs):
   - **Add food** (`FoodSearchScreen`): back header with the diary day as eyebrow and a "+" to create a custom food, the meal `SegmentedControl`, a search `TextField` ("Roti, dal, paneer, banana…"), then horizontal category `Chip`s (All, My foods, Indian dishes, Rice & grains, Roti & breads…). With nothing typed it shows popular-search chips, "Eaten often" (Sparkles icon) and "Recent" rows with a round lime quick-add button that adds the last portion, and Favourites. While typing: completion chips, a count, and `FoodRow`s (category icon tile in `primaryTint`, name, "1 roti · 129 kcal", "≈" before approximate values). No match: an `EmptyState` with "Create a custom food". Recent foods have their own loading row and a quiet error with Retry; search itself never waits for the network.

@@ -150,7 +150,7 @@ function Editor({
   };
 
   return (
-    <Screen testID="plan-editor">
+    <Screen testID="plan-editor" keyboard>
       <StackHeader eyebrow={splitLabel(draft.split)} title={title} onBack={onBack} />
       <TextField
         label="Plan name"

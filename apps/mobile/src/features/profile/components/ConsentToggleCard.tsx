@@ -4,11 +4,12 @@
  * is sent, the knob shows a spinner, and only the server's answer moves it. Withdrawals that
  * delete data ask first, in FITO's themed `ConfirmDialog` (never the system Alert).
  */
-import type { MeResponse } from '@fito/shared';
+import type { LegalDocumentId, MeResponse } from '@fito/shared';
 import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { LegalLink } from '@/features/legal';
 import { meStore } from '@/lib/account/me';
 import { describeError } from '@/lib/api/errors';
 import { colors, radius, space } from '@/theme';
@@ -35,6 +36,8 @@ export interface ConsentToggleCardProps {
   /** After the server accepted the change (e.g. to refresh cached lists). */
   onChanged?: (granted: boolean) => void;
   successText: { on: string; off: string };
+  /** The full consent text, readable before switching it on. */
+  details?: LegalDocumentId;
   testID: string;
 }
 
@@ -54,6 +57,7 @@ export function ConsentToggleCard({
   confirmWithdraw,
   onChanged,
   successText,
+  details,
   testID,
 }: ConsentToggleCardProps) {
   const reduceMotion = useReducedMotion();
@@ -132,6 +136,9 @@ export function ConsentToggleCard({
       <Text variant="body.sm" color="textSecondary" style={styles.description}>
         {description}
       </Text>
+      {details ? (
+        <LegalLink document={details} label="Read full details" testID={`${testID}-details`} />
+      ) : null}
       {message ? (
         <Animated.View
           entering={entering}

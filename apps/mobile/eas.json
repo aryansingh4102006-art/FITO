@@ -1,0 +1,20 @@
+{
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "beta": {
+      "distribution": "store",
+      "android": { "buildType": "app-bundle" }
+    },
+    "production": {
+      "distribution": "store",
+      "android": { "buildType": "app-bundle" }
+    }
+  },
+  "submit": {
+    "beta": { "android": { "track": "internal", "releaseStatus": "draft" } }
+  }
+}

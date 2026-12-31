@@ -45,6 +45,7 @@ export const COLLECTIONS = {
   progressPhotos: 'progress_photos',
   mediaObjects: 'media_objects',
   bodyScans: 'body_scans',
+  accountDeletionReceipts: 'account_deletion_receipts',
 } as const;
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
 
@@ -456,6 +457,22 @@ export interface BodyScanDoc {
   updatedAt: Date;
 }
 
+/**
+ * Proof that this account's deletion was requested, kept after the account is gone so the phone
+ * that asked can learn the outcome (POST /api/v1/account-deletions/status). It holds only the
+ * account id and a SHA-256 hash of the receipt the phone sent: never the receipt itself, an email
+ * or any profile data. A TTL index deletes it 30 days after the request.
+ */
+export interface AccountDeletionReceiptDoc {
+  _id: ObjectId;
+  /** SHA-256 (hex) of the receipt. Unique. */
+  receiptHash: string;
+  userId: ObjectId;
+  createdAt: Date;
+  /** A TTL index deletes the document once this passes. */
+  expiresAt: Date;
+}
+
 export interface Collections {
   users: Collection<UserDoc>;
   refreshTokens: Collection<RefreshTokenDoc>;
@@ -474,6 +491,7 @@ export interface Collections {
   progressPhotos: Collection<ProgressPhotoDoc>;
   mediaObjects: Collection<MediaObjectDoc>;
   bodyScans: Collection<BodyScanDoc>;
+  accountDeletionReceipts: Collection<AccountDeletionReceiptDoc>;
 }
 
 export function getCollections(db: Db): Collections {
@@ -495,5 +513,8 @@ export function getCollections(db: Db): Collections {
     progressPhotos: db.collection<ProgressPhotoDoc>(COLLECTIONS.progressPhotos),
     mediaObjects: db.collection<MediaObjectDoc>(COLLECTIONS.mediaObjects),
     bodyScans: db.collection<BodyScanDoc>(COLLECTIONS.bodyScans),
+    accountDeletionReceipts: db.collection<AccountDeletionReceiptDoc>(
+      COLLECTIONS.accountDeletionReceipts,
+    ),
   };
 }

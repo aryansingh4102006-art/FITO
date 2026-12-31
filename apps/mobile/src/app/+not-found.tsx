@@ -1,6 +1,7 @@
 import { Link, Stack } from 'expo-router';
 import { Compass } from 'lucide-react-native';
 import { EmptyState, Screen, Text } from '@/ui';
+export { ErrorBoundary } from '@/features/errors';
 
 export default function NotFound() {
   return (

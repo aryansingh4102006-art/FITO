@@ -132,7 +132,7 @@ export function LogBodyScreen({
   };
 
   return (
-    <Screen testID="log-body">
+    <Screen testID="log-body" keyboard>
       <StackHeader
         eyebrow={entry ? 'Edit entry' : 'Log progress'}
         title={entry ? fullDayLabel(entry.localDate) : 'Weight & measurements'}

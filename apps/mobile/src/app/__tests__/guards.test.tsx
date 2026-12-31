@@ -3,13 +3,18 @@
  * is reachable in each session state.
  */
 import { act, screen } from '@testing-library/react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import { ApiClientError, type ApiRequest } from '@/lib/api/client';
 import { session } from '@/lib/auth/session';
 import AuthLayout from '../(auth)/_layout';
 import RootLayout from '../_layout';
+
+// The first renderRouter call in this file pays expo-router's one-off start-up cost. That is under
+// 1 s on an idle machine, but crossed the 5 s default when all Jest workers started at once (npm run
+// check). 15 s keeps headroom, as in the screen tests; a genuinely stuck test still fails.
+jest.setTimeout(15_000);
 
 const mockRequest = jest.fn<Promise<unknown>, [ApiRequest<unknown>]>();
 const mockStorage = { token: null as string | null };
@@ -58,6 +63,7 @@ const ROUTES = {
   'verify-email': stub('Verify email'),
   onboarding: stub('Onboarding'),
   'session-unavailable': stub('Cannot reach FITO'),
+  'legal/[id]': stub('Legal document'),
 };
 
 function sessionFor(emailVerified: boolean, onboardingCompleted = true) {
@@ -100,6 +106,29 @@ describe('route guards', () => {
     expect(screen.queryByText('Today')).toBeNull();
     expect(mockRequest).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/welcome');
+  });
+
+  it('opens a legal document while signed out (linked from sign-up)', async () => {
+    await launch();
+    expect(screen.getByText('Welcome')).toBeOnTheScreen();
+    await act(async () => {
+      router.push('/legal/terms');
+      await jest.runOnlyPendingTimersAsync();
+    });
+    expect(screen.getByText('Legal document')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/legal/terms');
+  });
+
+  it('opens a legal document during onboarding (linked from consent prompts)', async () => {
+    mockStorage.token = 'stored';
+    mockRequest.mockResolvedValue(sessionFor(true, false));
+    await launch();
+    expect(screen.getByText('Onboarding')).toBeOnTheScreen();
+    await act(async () => {
+      router.push('/legal/privacy-policy');
+      await jest.runOnlyPendingTimersAsync();
+    });
+    expect(screen.getByText('Legal document')).toBeOnTheScreen();
   });
 
   it('resumes a stored session into the app', async () => {

@@ -21,7 +21,7 @@ export const colors = {
 
   textPrimary: '#F2F5F3',
   textSecondary: '#A3ADA6',
-  textMuted: '#6B756E',
+  textMuted: '#858F88',
 
   warning: '#F5B83D',
   danger: '#F25C54',

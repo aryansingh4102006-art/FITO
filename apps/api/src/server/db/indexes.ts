@@ -112,6 +112,12 @@ export const INDEXES: Record<CollectionName, IndexDescription[]> = {
     // Drafts and stuck placeholders expire; saving removes `expiresAt`.
     { key: { expiresAt: 1 }, name: 'expiresAt_ttl', expireAfterSeconds: 0 },
   ],
+  [COLLECTIONS.accountDeletionReceipts]: [
+    // Status lookups go by hash; one document per receipt.
+    { key: { receiptHash: 1 }, name: 'receiptHash_unique', unique: true },
+    // TTL: removed 30 days after the deletion was requested (expiresAt is set to that time).
+    { key: { expiresAt: 1 }, name: 'expiresAt_ttl', expireAfterSeconds: 0 },
+  ],
 };
 
 export interface AppliedIndexes {

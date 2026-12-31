@@ -4,7 +4,7 @@
  * Every change is saved to the phone, so closing the app or losing signal mid-workout loses
  * nothing. Finishing uploads the workout; if the phone is offline it is kept in a queue and sent
  * later (the clientId makes a repeated upload safe). Signing out keeps the files for that account,
- * and another account never sees them.
+ * and another account never sees them. Deleting the account removes them (`forgetAccount`).
  */
 import type { LogWorkoutRequest, WorkoutSession } from '@fito/shared';
 import { useSyncExternalStore } from 'react';
@@ -243,6 +243,20 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps) {
       setState({ pending });
       persistPending(pending);
     },
+
+    /**
+     * Deletes the saved files of one account (the workout in progress and the upload queue), after
+     * that account was deleted. Only that account's two files are touched, and missing files are
+     * fine. Refused while the account is still signed in here, so no save can land afterwards:
+     * signing out first stops every save for it, and saves already queued run before the deletes.
+     */
+    async forgetAccount(userId: string): Promise<void> {
+      if (userId === ownerId) throw new Error('Sign the account out before forgetting it.');
+      await Promise.all([
+        deps.storage.remove(activeFile(userId)),
+        deps.storage.remove(pendingFile(userId)),
+      ]);
+    },
   };
 
   onSession();
@@ -250,6 +264,26 @@ export function createActiveWorkoutStore(deps: ActiveWorkoutDeps) {
 }
 
 export type ActiveWorkoutStore = ReturnType<typeof createActiveWorkoutStore>;
+
+/** Workouts on this phone that the server does not have yet. */
+export type UnsyncedWorkouts =
+  /** This account's files are still being read: the answer is not known yet. */
+  | { status: 'checking' }
+  | {
+      status: 'known';
+      /** A workout started and not finished. */
+      inProgress: boolean;
+      /** Finished workouts waiting to upload, including ones the server refused. */
+      queued: number;
+      total: number;
+    };
+
+export function unsyncedWorkouts(state: ActiveWorkoutState): UnsyncedWorkouts {
+  if (state.status === 'loading') return { status: 'checking' };
+  const inProgress = state.active !== null;
+  const queued = state.pending.length;
+  return { status: 'known', inProgress, queued, total: queued + (inProgress ? 1 : 0) };
+}
 
 /** After a workout is stored: refresh the summary in place and forget stale history and progress. */
 function refreshAfterLog(logged: WorkoutSession) {

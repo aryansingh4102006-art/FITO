@@ -1,6 +1,7 @@
 import { Camera, EyeOff, ShieldCheck, Sparkles, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LegalLink } from '@/features/legal';
 import { colors, radius, space } from '@/theme';
 import { Button, Card, Icon, PressableScale, Text, type IconComponent } from '@/ui';
 
@@ -64,6 +65,7 @@ export function ScanConsent({ onAllow, onClose, saving, error }: ScanConsentProp
             />
           </View>
         </Card>
+        <LegalLink document="ai-food-scan-consent" label="Read the full consent" />
       </View>
       <View style={styles.actions}>
         {error ? (

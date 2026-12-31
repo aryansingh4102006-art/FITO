@@ -41,6 +41,7 @@ import {
   setPasswordHash,
   toAuthUser,
 } from '@/server/modules/users/repository';
+import { DELETE_MESSAGES, finishPendingDeletion } from '@/server/modules/account/service';
 import type { AuthDeps } from './deps';
 import {
   createSession,
@@ -143,7 +144,15 @@ export async function register(
     'CONFLICT',
     'An account with this email already exists. Sign in, or reset your password.',
   );
-  if (await findUserByEmail(deps.db, input.email)) throw taken;
+  const existing = await findUserByEmail(deps.db, input.email);
+  if (existing?.status === 'pending_deletion') {
+    // The previous owner of this email deleted their account; finish that first.
+    if (!(await finishPendingDeletion(deps.db, existing, ctx.log, 'sign-up')))
+      throw new AppError(
+        'SERVICE_UNAVAILABLE',
+        "We can't create this account right now. Try again in a few minutes.",
+      );
+  } else if (existing) throw taken;
 
   let user: UserDoc;
   try {
@@ -182,7 +191,15 @@ export async function login(
     throw new AppError('UNAUTHENTICATED', INVALID_CREDENTIALS);
   }
   const valid = await verifyPassword(user.passwordHash, input.password);
-  // Disabled or deleting accounts get the same answer as a wrong password.
+  if (valid && user.status === 'pending_deletion') {
+    // A deletion that could not finish earlier. Only the owner (right password) gets here, so
+    // saying what happened reveals nothing to anyone else.
+    const deleted = await finishPendingDeletion(deps.db, user, ctx.log, 'sign-in');
+    throw deleted
+      ? new AppError('UNAUTHENTICATED', DELETE_MESSAGES.deleted)
+      : new AppError('SERVICE_UNAVAILABLE', DELETE_MESSAGES.stillDeleting);
+  }
+  // Disabled accounts get the same answer as a wrong password.
   if (!valid || user.status !== 'active')
     throw new AppError('UNAUTHENTICATED', INVALID_CREDENTIALS);
 

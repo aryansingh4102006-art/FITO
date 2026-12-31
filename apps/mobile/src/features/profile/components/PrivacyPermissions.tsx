@@ -53,6 +53,7 @@ export function PrivacyPermissions() {
     <View style={styles.list}>
       <ConsentToggleCard
         testID="ai-food-consent"
+        details="ai-food-scan-consent"
         icon={ScanLine}
         title="AI food photo analysis"
         description="Meal photos you scan are sent to FITO's AI provider (Google Gemini) to estimate the food. Photos are analysed, not stored."
@@ -65,6 +66,7 @@ export function PrivacyPermissions() {
       />
       <ConsentToggleCard
         testID="ai-body-consent"
+        details="ai-body-scan-consent"
         icon={ScanFace}
         title="AI body photo analysis"
         description="Body scan photos are sent to Google Gemini for general observations. Photos are analysed, not stored. Turning this off deletes unsaved body scan results; saved results stay until you delete them."
@@ -84,6 +86,7 @@ export function PrivacyPermissions() {
       />
       <ConsentToggleCard
         testID="photo-storage-consent"
+        details="progress-photo-consent"
         icon={Images}
         title="Progress photo storage"
         description="Keep progress photos (and photos from body scans you choose to keep) in your private timeline. They are encrypted on FITO's server and only you can open them. Turning this off permanently deletes every stored photo."
