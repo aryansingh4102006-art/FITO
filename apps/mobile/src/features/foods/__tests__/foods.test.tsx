@@ -9,7 +9,7 @@ import {
   type FoodView,
   type RecentFoods,
 } from '@fito/shared';
-import { act, fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform } from 'react-native';
 import { diaryStore } from '@/lib/nutrition/diary';
 import { createFoodActions, foodCache, foodKeys } from '@/lib/nutrition/foods';
@@ -384,6 +384,44 @@ describe('editing diary entries', () => {
     });
   });
 
+  it('removes an entry only after confirming in the dialog', async () => {
+    const { actions } = setup();
+    const e = entry();
+    const after = dayOf([]);
+    const deleteEntry = jest.spyOn(diaryStore, 'deleteEntry').mockResolvedValue(after);
+    const onLogged = jest.fn();
+    const user = userEvent.setup();
+    await renderScreen(
+      <FoodDetailScreen
+        food={ROTI}
+        mode="edit"
+        entry={e}
+        onBack={jest.fn()}
+        onLogged={onLogged}
+        onAddAnother={jest.fn()}
+        actions={actions}
+      />,
+    );
+    await user.press(screen.getByTestId('entry-remove'));
+    expect(screen.getByTestId('entry-remove-dialog-title')).toHaveTextContent(
+      `Remove ${ROTI.name}?`,
+    );
+    expect(screen.getByTestId('entry-remove-dialog-message')).toHaveTextContent(
+      'It will be deleted from this day.',
+    );
+    expect(screen.getByTestId('entry-remove-dialog-confirm')).toHaveTextContent('Remove');
+
+    await user.press(screen.getByTestId('entry-remove-dialog-cancel'));
+    expect(screen.queryByTestId('entry-remove-dialog')).toBeNull();
+    expect(deleteEntry).not.toHaveBeenCalled();
+
+    await user.press(screen.getByTestId('entry-remove'));
+    await user.press(screen.getByTestId('entry-remove-dialog-confirm'));
+    await waitFor(() => expect(onLogged).toHaveBeenCalledWith(after));
+    expect(deleteEntry).toHaveBeenCalledTimes(1);
+    expect(deleteEntry).toHaveBeenCalledWith('e1');
+  });
+
   it('edits AI scan entries in grams only', async () => {
     diaryStore.apply(
       dayOf([
@@ -463,9 +501,7 @@ describe('custom foods', () => {
 
   it('edits and deletes the user’s own food', async () => {
     const { props, api } = form(BAR.id);
-    jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert');
     const user = userEvent.setup();
     await renderScreen(<CustomFoodScreen {...props} />);
     expect(await screen.findByTestId('custom-food-name')).toHaveDisplayValue('Protein bar');
@@ -476,8 +512,36 @@ describe('custom foods', () => {
       expect.objectContaining({ name: 'Choc bar' }),
     );
     await user.press(screen.getByTestId('custom-food-delete'));
+    expect(screen.getByTestId('custom-food-delete-dialog-title')).toHaveTextContent(
+      'Delete Protein bar?',
+    );
+    expect(api.deleteCustomFood).not.toHaveBeenCalled();
+
+    // Cancel first: nothing is deleted.
+    await user.press(screen.getByTestId('custom-food-delete-dialog-cancel'));
+    expect(screen.queryByTestId('custom-food-delete-dialog')).toBeNull();
+    expect(api.deleteCustomFood).not.toHaveBeenCalled();
+
+    await user.press(screen.getByTestId('custom-food-delete'));
+    await user.press(screen.getByTestId('custom-food-delete-dialog-confirm'));
+    expect(api.deleteCustomFood).toHaveBeenCalledTimes(1);
     expect(api.deleteCustomFood).toHaveBeenCalledWith(BAR.id);
     expect(props.onDeleted).toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('shows the existing error alert when deleting a food fails', async () => {
+    const { props, api } = form(BAR.id);
+    api.deleteCustomFood.mockRejectedValueOnce(new Error('offline'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    await renderScreen(<CustomFoodScreen {...props} />);
+    await screen.findByTestId('custom-food-name');
+    await user.press(screen.getByTestId('custom-food-delete'));
+    await user.press(screen.getByTestId('custom-food-delete-dialog-confirm'));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't delete", expect.any(String)));
+    expect(props.onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByTestId('custom-food-delete')).toBeEnabled();
   });
 });
 

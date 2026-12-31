@@ -24,7 +24,17 @@ import { diaryStore, useFoodDay } from '@/lib/nutrition/diary';
 import { foodActions } from '@/lib/nutrition/foods';
 import { diaryToday } from '@/lib/nutrition/today';
 import { colors, motion, radius, space } from '@/theme';
-import { Button, Card, EmptyState, Icon, PressableScale, Screen, ScreenHeader, Text } from '@/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PressableScale,
+  Screen,
+  ScreenHeader,
+  Text,
+  useConfirm,
+} from '@/ui';
 import { DaySummaryCard } from '../components/DaySummaryCard';
 import { MealSection } from '../components/MealSection';
 
@@ -68,6 +78,7 @@ function Diary({
   const [date, setDate] = useState(today);
   const day = useFoodDay(date);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const targets = me.status === 'ready' ? me.me.targets : null;
   const enter = (i: number) =>
     reduceMotion ? undefined : FadeInDown.duration(motion.slow).delay(50 * i);
@@ -84,21 +95,20 @@ function Diary({
   );
 
   const remove = (entry: FoodLogEntry) => {
-    Alert.alert(`Delete ${entry.name}?`, 'It will be removed from this day.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          setDeletingId(entry.id);
-          diaryStore
-            .deleteEntry(entry.id)
-            .then(foodActions.diaryChanged)
-            .catch((error: unknown) => Alert.alert("Couldn't delete", describeError(error)))
-            .finally(() => setDeletingId(null));
-        },
-      },
-    ]);
+    void confirm({
+      title: `Delete ${entry.name}?`,
+      message: 'It will be removed from this day.',
+      confirmLabel: 'Delete',
+      testID: 'nutrition-delete-dialog',
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      setDeletingId(entry.id);
+      diaryStore
+        .deleteEntry(entry.id)
+        .then(foodActions.diaryChanged)
+        .catch((error: unknown) => Alert.alert("Couldn't delete", describeError(error)))
+        .finally(() => setDeletingId(null));
+    });
   };
 
   return (
@@ -191,6 +201,7 @@ function Diary({
       )}
 
       <TargetsNote />
+      {dialog}
     </Screen>
   );
 }

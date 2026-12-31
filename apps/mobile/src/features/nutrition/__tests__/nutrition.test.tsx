@@ -88,17 +88,60 @@ describe('Nutrition tab', () => {
     const dal = entry('e1', 'lunch', 'Dal tadka', 174);
     mockGetDay.mockResolvedValue(day('2026-12-20', [dal]));
     mockDeleteEntry.mockResolvedValue(day('2026-12-20', []));
-    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert');
     const user = userEvent.setup();
     await renderScreen(<NutritionScreen onScanFood={jest.fn()} now={() => NOW} />);
     await screen.findByTestId('entry-e1');
 
     await user.press(screen.getByTestId('entry-e1-delete'));
+    expect(screen.getByTestId('nutrition-delete-dialog-title')).toHaveTextContent(
+      'Delete Dal tadka?',
+    );
+    expect(screen.getByTestId('nutrition-delete-dialog-message')).toHaveTextContent(
+      'It will be removed from this day.',
+    );
+    expect(screen.getByTestId('nutrition-delete-dialog-confirm')).toHaveTextContent('Delete');
+    expect(mockDeleteEntry).not.toHaveBeenCalled();
+
+    await user.press(screen.getByTestId('nutrition-delete-dialog-confirm'));
     await act(async () => undefined);
+    expect(mockDeleteEntry).toHaveBeenCalledTimes(1);
     expect(mockDeleteEntry).toHaveBeenCalledWith('e1');
+    expect(screen.queryByTestId('nutrition-delete-dialog')).toBeNull();
     expect(screen.queryByTestId('entry-e1')).toBeNull();
     expect(screen.getByTestId('day-kcal-eaten')).toHaveTextContent('0');
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('keeps the entry when the delete is cancelled', async () => {
+    mockDeleteEntry.mockClear();
+    const dal = entry('e1', 'lunch', 'Dal tadka', 174);
+    mockGetDay.mockResolvedValue(day('2026-12-20', [dal]));
+    const user = userEvent.setup();
+    await renderScreen(<NutritionScreen onScanFood={jest.fn()} now={() => NOW} />);
+    await screen.findByTestId('entry-e1');
+
+    await user.press(screen.getByTestId('entry-e1-delete'));
+    await user.press(screen.getByTestId('nutrition-delete-dialog-cancel'));
+    expect(screen.queryByTestId('nutrition-delete-dialog')).toBeNull();
+    expect(mockDeleteEntry).not.toHaveBeenCalled();
+    expect(screen.getByTestId('entry-e1')).toBeOnTheScreen();
+  });
+
+  it('shows the existing error alert when the delete fails', async () => {
+    mockDeleteEntry.mockClear();
+    const dal = entry('e1', 'lunch', 'Dal tadka', 174);
+    mockGetDay.mockResolvedValue(day('2026-12-20', [dal]));
+    mockDeleteEntry.mockRejectedValueOnce(new Error('offline'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    await renderScreen(<NutritionScreen onScanFood={jest.fn()} now={() => NOW} />);
+    await screen.findByTestId('entry-e1');
+
+    await user.press(screen.getByTestId('entry-e1-delete'));
+    await user.press(screen.getByTestId('nutrition-delete-dialog-confirm'));
+    await act(async () => undefined);
+    expect(alert).toHaveBeenCalledWith("Couldn't delete", expect.any(String));
+    expect(screen.getByTestId('entry-e1')).toBeOnTheScreen();
   });
 });

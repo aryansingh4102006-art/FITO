@@ -16,6 +16,7 @@ import { keys, trainingCache, useQuery, type QueryState } from '@/lib/training/c
 import { IMPERIAL, METRIC, useBodyProgress, useTrainingProgress } from '@/features/progress';
 import { planDayInput, startWorkoutFlow } from '@/features/training';
 import { useWeightUnit } from '@/features/training/hooks';
+import { useConfirm } from '@/ui';
 import {
   bodyView,
   firstName,
@@ -77,6 +78,7 @@ export function HomeScreen() {
   const trainingProgress = useTrainingProgress();
   const [starting, setStarting] = useState(false);
   const [deletingMeal, setDeletingMeal] = useState<Meal | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   // Refresh what changes during the day each time Home is shown (after a scan or a workout),
   // and roll the date over when the app was left open past midnight.
@@ -126,16 +128,16 @@ export function HomeScreen() {
 
   const confirmDeleteMeal = (meal: MealCard) => {
     const only = meal.entries.length === 1 ? meal.entries[0] : undefined;
-    Alert.alert(
-      `Delete ${meal.label}?`,
-      only
+    void confirm({
+      title: `Delete ${meal.label}?`,
+      message: only
         ? `${only.name} will be removed from today.`
         : `All ${meal.entries.length} foods in ${meal.label.toLowerCase()} will be removed from today.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => void deleteMeal(meal) },
-      ],
-    );
+      confirmLabel: 'Delete',
+      testID: 'home-delete-meal-dialog',
+    }).then((confirmed) => {
+      if (confirmed) void deleteMeal(meal);
+    });
   };
 
   /** One food opens its own edit screen; a meal of several opens the diary to pick one. */
@@ -260,7 +262,12 @@ export function HomeScreen() {
     startingWorkout: starting,
   };
 
-  return <DashboardView data={data} actions={actions} />;
+  return (
+    <>
+      <DashboardView data={data} actions={actions} />
+      {dialog}
+    </>
+  );
 }
 
 /** Release builds without an account (never normally reachable): honest empty sections. */

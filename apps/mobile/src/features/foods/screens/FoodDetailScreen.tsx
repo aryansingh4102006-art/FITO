@@ -32,7 +32,7 @@ import { diaryStore } from '@/lib/nutrition/diary';
 import { foodActions, useFavourites, type FoodActions } from '@/lib/nutrition/foods';
 import { mealBasket, useMealBasket, type MealBasket } from '@/lib/nutrition/meal-basket';
 import { colors, motion, radius, space } from '@/theme';
-import { Button, Card, Icon, IconButton, SegmentedControl, Text } from '@/ui';
+import { Button, Card, Icon, IconButton, SegmentedControl, Text, useConfirm } from '@/ui';
 import { FoodFrame } from '../components/FoodFrame';
 import {
   QuantitySelector,
@@ -92,6 +92,7 @@ export function FoodDetailScreen({
   const [error, setError] = useState<string | null>(null);
   const favourites = useFavourites(favouritable);
   const [favPending, setFavPending] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   const meal = mode === 'edit' ? entryMeal : picked.meal;
   const portion = quantityPortion(quantity);
@@ -168,15 +169,15 @@ export function FoodDetailScreen({
 
   const removeEntry = () => {
     if (!entry) return;
-    Alert.alert(`Remove ${entry.name}?`, 'It will be deleted from this day.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () =>
-          void run(async () => actions.diaryChanged(await diaryStore.deleteEntry(entry.id))),
-      },
-    ]);
+    void confirm({
+      title: `Remove ${entry.name}?`,
+      message: 'It will be deleted from this day.',
+      confirmLabel: 'Remove',
+      testID: 'entry-remove-dialog',
+    }).then((confirmed) => {
+      if (confirmed)
+        void run(async () => actions.diaryChanged(await diaryStore.deleteEntry(entry.id)));
+    });
   };
 
   const others = picked.items.length;
@@ -336,6 +337,7 @@ export function FoodDetailScreen({
           testID="food-edit"
         />
       ) : null}
+      {dialog}
     </FoodFrame>
   );
 }
